@@ -1,4 +1,4 @@
-# Les Cendres — Prototype 0.2
+# Les Cendres — Version 1.0
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -8,21 +8,92 @@ Ouvrir `index.html` depuis un serveur HTTPS pour un test fiable dans Safari sur 
 ## Commandes
 - Joystick à gauche : déplacement.
 - Toucher un ennemi : sélection, approche et attaque automatiques.
-- Toucher un objet au sol ou marcher dessus : ramassage.
-- Bouton Inventaire : ouvrir le sac et équiper une arme ou une armure.
+- Toucher un objet au sol : le héros va le ramasser. Marcher dessus fonctionne aussi.
+- Bouton Inventaire : met le jeu en pause ; voir, comparer, équiper ou jeter un objet.
+- Boutons de compétence (3) : visent la cible choisie, sinon l’ennemi le plus proche. Clavier : 1, 2, 3.
+- Bouton Héros : attributs et arbre de compétences.
+- Au camp : toucher la marchande, le coffre ou la route des landes.
+- Bouton Camp : ouvre une brèche de retour ; elle permet aussi de revenir dans l’expédition en cours.
 - Potion rouge : restaure jusqu'à 45 points de vie.
 
 ## Sauvegarde de type Diablo II
-Le personnage persiste entre les expéditions : niveau, expérience, or, potions, inventaire et équipement. Une nouvelle expédition recrée la zone et les ennemis. Le prototype ne sauvegarde pas encore la position dans le monde, les quêtes, les compétences ou les waypoints.
+Le personnage persiste entre les expéditions : niveau, expérience, or, potions, inventaire et équipement. Une nouvelle expédition recrée la zone et les ennemis. Le prototype ne sauvegarde pas encore la position dans le monde, les quêtes ou les waypoints.
 
 La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 vers le nouveau format.
 
 ## Architecture
-- `src/main.js` : boucle de jeu, orchestration, contrôles et règles de combat.
-- `src/data.js` : données de base et progression.
-- `src/world.js` : création du monde, ennemis et butin.
-- `src/renderer.js` : rendu isométrique.
-- `src/persistence.js` : chargement, migration et sauvegarde locale.
+- `main.js` : boucle de jeu, orchestration, contrôles et règles de combat.
+- `data.js` : données de base et progression.
+- `sprites.js` et `spr-*.webp` : figurines, décors et sols pré-rendus.
+- `items.js` : catalogue des objets, propriétés aléatoires et objets uniques.
+- `story.js` : personnages, quêtes et registre d'Orvain.
+- `forge.js` : le Creuset.
+- `audio.js`, `sons.mp3`, `sons.json` : bruitages, ambiances et musique générative.
+- `outils/` : sources des figurines (`s.c`) et des sons (`sons.py`), inutiles pour jouer.
+- `skills.js` : attributs, compétences et leur équilibrage.
+- `camp.js` : campement, prix, stock de la marchande.
+- `dungeon.js` : génération de la Fonderie engloutie.
+- `grid.js` : murs, brouillard et chemins du donjon.
+- `monsters.js` : familles de monstres et leur équilibrage.
+- `world.js` : création du monde, ennemis et butin.
+- `renderer.js` : rendu isométrique.
+- `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.0
+- Grève aux Épaves : nouvelle région, ouverte après la quête « La dernière coulée ».
+- 4 familles aux rôles complémentaires : noyé (ralentit), harponneur (attire), crabe (charge), pleureuse (voile ses alliés).
+- Bouée-cloche (événement facultatif en trois vagues) et Cale du Grand Retour, avec Maëlys, la Gardienne sans phare.
+- 4 quêtes, et choix de la destination depuis le camp.
+- Fusion au Creuset : deux objets de même qualité, jusqu'aux 6 Essentiels du Barbare. Chances dans `forge.js`.
+
+## Nouveautés 0.9
+- Histoire et 6 quêtes, avec Ilse et Tibalt au camp ; journal et 6 pages du registre d'Orvain.
+- Le Creuset : attiser, fondre, refondre, couler l'empreinte d'un unique.
+- Monstres nommés, champions avec un nom et un trait (véloce, cuirassé, ardent, sangsue, meneur).
+- 118 bruitages refaits hors ligne, avec graves, débris, voix et réverbération.
+
+## Nouveautés 0.8
+- 44 objets : 32 bases et 12 uniques à pouvoir propre, avec icônes.
+- 7 emplacements : arme, armure, casque, bottes, deux anneaux, amulette. Le casque est visible sur le héros.
+- 11 propriétés aléatoires, dont vitesse, chance, épines et dégâts de compétence.
+- Registre des uniques découverts, tri du sac, retrait d'un équipement.
+- Sons, ambiances et musique entièrement synthétisés par le code ; réglages séparés.
+
+## Nouveautés 0.7
+- Figurines originales pré-rendues, animées en 8 directions ; arme et armure visibles sur le héros.
+- Décors, murs et sols pré-rendus ; les corps restent un moment au sol.
+- Le héros longe rochers, murs et ennemis au lieu de buter dessus.
+- Sac extensible de 10 à 30 places chez la marchande ; +5 places à la première victoire sur Orvain.
+- Vente groupée des objets normaux.
+- Orvain résiste four fermé et devient vulnérable après son grand balayage.
+- Six secondes entre deux potions.
+- Les coups de mêlée ennemis peuvent être esquivés.
+
+## Nouveautés 0.6
+- Fonderie engloutie : donjon de 2 niveaux générés, entrée indiquée par une flèche dans les landes.
+- Brouillard, ligne de vue, carte automatique, coffres à ouvrir.
+- 3 nouvelles familles : souffleur (tir), gangue (frappe annoncée), sonneuse (invocation).
+- Boss : Orvain, le Fondeur aveugle.
+- Les monstres contournent les murs pour rejoindre le héros.
+
+## Nouveautés 0.5
+- Camp du Dernier Feu : lieu sûr où la vie et le mana sont rendus.
+- Marchande : achat, vente, rachat et potions ; stock renouvelé à chaque nouvelle expédition.
+- Coffre de 20 emplacements, sauvegardé.
+- Brèche de retour. En cas de mort : réveil au camp, 10 % de l'or perdu, expédition terminée.
+
+## Nouveautés 0.4
+- Interface adaptée au paysage, portrait toujours possible.
+- 5 points d'attributs et 1 point de compétence par niveau, redistribuables pendant le prototype.
+- Mana et arbre de 6 compétences en 2 branches : Fournaise et Rempart.
+- Les personnages des versions précédentes reçoivent les points de leurs niveaux.
+
+## Nouveautés 0.3
+- Ciblage tactile corrigé avec la caméra mobile ; joystick aligné sur l'écran.
+- Collisions avec le décor, limite de zone, ennemis qui ne se superposent plus.
+- Butin à propriétés aléatoires (normal, magique, rare) et ennemis champions.
+- Dégâts affichés, coups critiques, vol de vie, vitesse d'attaque.
+- Éclairage de torche et silhouettes redessinées.
 
 ## Contenu de la tranche 0.2
 - Génération d'une nouvelle expédition et placement procédural des ennemis/décors.
@@ -33,8 +104,15 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - Progression et migration de sauvegarde.
 
 ## Limites connues
-- Les sprites restent des formes temporaires dessinées par le moteur. Aucun sprite animé final n'est intégré.
-- Le monde est un terrain de test sans vraie navigation par tuiles ni collisions avec le décor.
-- Pas encore d'arbre de compétences, d'attributs distribuables, de durabilité, de qualité complète des objets, de marchand, de coffre, de donjon ou de boss.
+- Pas encore de durabilité, de qualité complète des objets.
 - Sauvegarde locale à l'appareil uniquement ; aucun cloud ni multijoueur.
 - Test sur iPhone physique à effectuer.
+
+## Idées à garder pour la suite
+- Du bronze et une hauteur pour refondre la cloche : suite de l'histoire.
+- Essentiels des futures classes.
+- Une identité propre par zone : palette, décor, sons, ennemis, densité.
+- Des groupes de monstres aux rôles complémentaires, qui obligent à choisir sa cible.
+- Des détours facultatifs qui valent la peine, et des haltes de voyage rapide entre les zones.
+- Autres procédés du Creuset, à découvrir dans le monde.
+- Lieux, personnages, monstres et quêtes restent des créations originales.

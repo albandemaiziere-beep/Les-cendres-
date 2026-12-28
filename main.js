@@ -1,30 +1,1162 @@
-import {freshCharacter,xpToNext} from './data.js';
-import {loadCharacter,saveCharacter} from './persistence.js';
-import {createWorld,createDrop,spawnEnemy} from './world.js';
-import {worldToScreen,render} from './renderer.js';
-const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d');let W=0,H=0,dpr=1;
-function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
-let character=loadCharacter(),world=null,player={x:0,y:0,hp:100},target=null,stick={x:0,y:0,active:false},keys={},last=0,attackTimer=0,spawnTimer=0,gameOn=false,toast=0;
-const derived=()=>({damage:18+(character.level-1)*2+(character.equipment.weapon?.damage||0),maxHp:100+(character.level-1)*12,defense:character.equipment.armor?.defense||0});
-function say(s){$('message').textContent=s;toast=2.7}
-function persist(){saveCharacter(character)}
-function startRun(){world=createWorld(character.level);target=null;const d=derived();player={x:0,y:0,hp:d.maxHp};gameOn=true;$('menu').classList.add('hidden');$('zone').textContent='Zone : Landes grises';say('Nouvelle expédition. Le terrain a changé.');updateHud()}
-function updateHud(){const d=derived();$('stats').textContent=`Barbare · Niveau ${character.level}`;$('gold').textContent=`Or : ${character.gold}`;$('potions').textContent=`Potions : ${character.potions}`;$('hpbar').style.width=Math.max(0,player.hp/d.maxHp*100)+'%';$('xpbar').style.width=(character.xp/xpToNext(character.level)*100)+'%';$('saveinfo').textContent=`Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;$('equipStats').textContent=`Dégâts : ${d.damage} · Défense : ${d.defense} · Vie maximale : ${d.maxHp}`;$('weaponSlot').textContent='Arme\n'+(character.equipment.weapon?.name||'—');$('armorSlot').textContent='Armure\n'+(character.equipment.armor?.name||'—');renderInventory()}
-function renderInventory(){const grid=$('invGrid');grid.innerHTML='';character.inventory.forEach((item,index)=>{const slot=document.createElement('div');slot.className='slot'+(item?'':' empty');if(item){const label=document.createElement('span');label.className=item.quality==='rare'?'item-rare':item.quality==='magique'?'item-magique':'';label.textContent=item.name;const detail=document.createElement('small');detail.textContent=item.type==='weapon'?`+${item.damage} dégâts`:`+${item.defense} défense`;const button=document.createElement('button');button.append(label,detail);button.addEventListener('click',()=>equipItem(index));slot.append(button)}else slot.textContent=`${index+1}`;grid.append(slot)})}
-function equipItem(index){const item=character.inventory[index];if(!item)return;const slot=item.type;if(slot!=='weapon'&&slot!=='armor')return;const old=character.equipment[slot];character.equipment[slot]=item;character.inventory[index]=old||null;persist();updateHud();say(`${item.name} équipé.`)}
-function addItem(item){const index=character.inventory.findIndex(x=>!x);if(index<0){say('Inventaire plein. L’objet reste au sol.');return false}character.inventory[index]=item;persist();say(`${item.name} ramassé.`);updateHud();return true}
-function gainXp(amount){character.xp+=amount;while(character.xp>=xpToNext(character.level)){character.xp-=xpToNext(character.level);character.level++;player.hp=derived().maxHp;say(`Niveau ${character.level} atteint. +2 dégâts et +12 vie maximale.`)}persist();updateHud()}
-function attack(enemy){if(!enemy?.alive||attackTimer>0)return;const d=derived(),distance=Math.hypot(enemy.x-player.x,enemy.y-player.y);if(distance>43){target=enemy;return}enemy.hp-=d.damage;attackTimer=.58;if(enemy.hp<=0){enemy.alive=false;gainXp(28);world.loot.push(createDrop(enemy.x+8,enemy.y+5));if(Math.random()<.25)world.loot.push({x:enemy.x-8,y:enemy.y-4,kind:'gold',amount:8+Math.floor(Math.random()*12),taken:false});say('Ennemi vaincu. Butin disponible.');target=null}}
-function pickup(loot){if(loot.kind==='gold'){character.gold+=loot.amount;loot.taken=true;persist();updateHud();say(`+${loot.amount} pièces d’or`)}else if(loot.kind==='potion'){character.potions++;loot.taken=true;persist();updateHud();say('Potion récupérée.')}else if(addItem(loot.item)){loot.taken=true}}
-function update(dt){if(!gameOn)return;attackTimer-=dt;let dx=stick.x,dy=stick.y;if(keys.ArrowLeft||keys.a)dx-=1;if(keys.ArrowRight||keys.d)dx+=1;if(keys.ArrowUp||keys.w)dy-=1;if(keys.ArrowDown||keys.s)dy+=1;let length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length}if(Math.hypot(dx,dy)>.08){player.x+=dx*145*dt;player.y+=dy*145*dt;target=null}else if(target?.alive){const distance=Math.hypot(target.x-player.x,target.y-player.y);if(distance>39){player.x+=(target.x-player.x)/distance*100*dt;player.y+=(target.y-player.y)/distance*100*dt}else attack(target)}
-  for(const enemy of world.enemies)if(enemy.alive){const distance=Math.hypot(player.x-enemy.x,player.y-enemy.y);if(distance<210){enemy.x+=(player.x-enemy.x)/Math.max(distance,1)*enemy.speed*dt*.55;enemy.y+=(player.y-enemy.y)/Math.max(distance,1)*enemy.speed*dt*.55}enemy.cooldown-=dt;if(distance<29&&enemy.cooldown<=0){player.hp-=Math.max(2,7-derived().defense);enemy.cooldown=1.2;if(player.hp<=0){player.hp=derived().maxHp;player.x=0;player.y=0;character.gold=Math.max(0,character.gold-10);persist();say('Vous êtes tombé. Retour au départ. 10 pièces perdues.')}updateHud()}}
-  for(const drop of world.loot)if(!drop.taken&&Math.hypot(drop.x-player.x,drop.y-player.y)<25)pickup(drop);
-  world.loot=world.loot.filter(x=>!x.taken);spawnTimer+=dt;if(spawnTimer>10&&world.enemies.filter(e=>e.alive).length<7){spawnEnemy(world,character.level);spawnTimer=0}if(toast>0){toast-=dt;if(toast<=0)$('message').textContent='Touchez un ennemi pour l’attaquer.'}}
-function loop(time){const dt=Math.min(.04,(time-last)/1000||0);last=time;if(gameOn)update(dt);if(world)render(ctx,W,H,player,world,target);requestAnimationFrame(loop)}
-const stickEl=$('stick'),nub=$('nub');function setStick(e){const r=stickEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.min(38,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);stick.x=Math.cos(a)*m/38;stick.y=Math.sin(a)*m/38;nub.style.transform=`translate(${stick.x*38}px,${stick.y*38}px)`}function stopStick(){stick.active=false;stick.x=stick.y=0;nub.style.transform=''}
-stickEl.addEventListener('pointerdown',e=>{stick.active=true;stickEl.setPointerCapture(e.pointerId);setStick(e)});stickEl.addEventListener('pointermove',e=>{if(stick.active)setStick(e)});stickEl.addEventListener('pointerup',stopStick);stickEl.addEventListener('pointercancel',stopStick);
-canvas.addEventListener('pointerdown',e=>{if(!gameOn)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bestD=34;for(const enemy of world.enemies)if(enemy.alive){const p=worldToScreen(enemy.x,enemy.y,W,H),d=Math.hypot(p.x-x,p.y-20-y);if(d<bestD){bestD=d;best=enemy}}if(best){target=best;say('Cible sélectionnée. Le Barbare engage.');return}for(const drop of world.loot)if(!drop.taken){const p=worldToScreen(drop.x,drop.y,W,H);if(Math.hypot(p.x-x,p.y-y)<28){pickup(drop);break}}});
-$('potion').addEventListener('click',()=>{if(character.potions>0&&player.hp<derived().maxHp){character.potions--;player.hp=Math.min(derived().maxHp,player.hp+45);persist();updateHud();say('Potion utilisée.')}else say(character.potions<=0?'Aucune potion disponible.':'Votre santé est au maximum.')});
-$('inventoryBtn').addEventListener('click',()=>$('inventoryOverlay').classList.remove('hidden'));$('closeInventory').addEventListener('click',()=>$('inventoryOverlay').classList.add('hidden'));$('inventoryOverlay').addEventListener('pointerdown',e=>{if(e.target===$('inventoryOverlay'))$('inventoryOverlay').classList.add('hidden')});
-addEventListener('keydown',e=>{keys[e.key]=true});addEventListener('keyup',e=>{keys[e.key]=false});$('start').onclick=startRun;$('newrun').onclick=startRun;
-updateHud();requestAnimationFrame(loop);
+import { xpToNext, derive, appearance, BAG_MAX } from './data.js';
+import { STAT_LABELS, TYPE_LABELS, SLOTS, UNIQUES, CLASS_LABELS, baseOf, rollItem, makeUnique } from './items.js';
+import { PEOPLE, QUESTS, PAGES, TALK } from './story.js';
+import { MAX_TEMPER, TEMPER_COST, IMPRINT_COST, UNLOCK, meltValue, recastCost, temperGain, temper, recast, imprint, FUSION, fusionOdds, fuse } from './forge.js';
+import { unlock, play, setTheme, setVolume, volume } from './audio.js';
+import { SKILLS, ATTRIBUTES, MAX_RANK, POINTS_PER_LEVEL, skillAt, lockReason, learn, freshBuild } from './skills.js';
+import { loadCharacter, saveCharacter } from './persistence.js';
+import { load, loadAll } from './sprites.js';
+import { FAMILIES, FURNACE, TRAITS, makeEnemy } from './monsters.js';
+import { createDungeon } from './dungeon.js';
+import { isFloor, isVisible, isSeen, updateVision, pathDirection } from './grid.js';
+import { createWorld, createCoast, dropLoot, openChest, spawnEnemy, moveActor, separate, steer } from './world.js';
+import { createCamp, rollStock, buyPrice, sellPrice, POTION_PRICE, DEATH_GOLD_LOSS, BAG_STEP, BAG_PRICES, ARRIVAL, CAMP_BREACH, CRUCIBLE } from './camp.js';
+import { worldToScreen, screenToWorldDirection, render } from './renderer.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('game'), ctx = canvas.getContext('2d');
+const HINT = 'Touchez un ennemi pour l’attaquer.';
+const REACH = 42;
+const POTION_DELAY = 6;
+
+let W = 0, H = 0;
+let character = loadCharacter();
+let world = null, player = null, target = null, lootTarget = null;
+let keys = {}, last = 0, attackTimer = 0, spawnTimer = 0, toast = 0, selected = null;
+let camp = null, field = null, expedition = [], placeTarget = null, travel = null, afterDeath = null, trade = null;
+let potionWait = 0;
+let queued = null, chosenSkill = 'braise', cooldowns = {};
+const stick = { x: 0, y: 0, active: false };
+
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', resize); resize();
+// Position de la carte du donjon, sous le panneau du héros.
+function mapSpot() { const r = document.querySelector('.top .panel').getBoundingClientRect(); return { x: r.left, y: r.bottom + (H > W ? 58 : 10) }; }
+
+const persist = () => saveCharacter(character);
+const paused = () => ['inventoryOverlay', 'heroOverlay', 'tradeOverlay', 'soundOverlay', 'talkOverlay', 'journalOverlay', 'forgeOverlay', 'travelOverlay'].some(id => !$(id).classList.contains('hidden'));
+function say(text) { $('message').textContent = text; toast = 2.7; }
+// Joue un son à l'endroit où il se produit, par rapport au héros.
+function sound(name, o = null, options = {}) {
+  const at = o && player ? { x: (o.x - o.y - player.x + player.y) * 0.72, y: (o.x + o.y - player.x - player.y) * 0.36 } : null;
+  play(name, { at, ...options });
+}
+const HIT_SOUND = { squelette: 'impactOs', charognard: 'impactLaine', souffleur: 'impactFonte', gangue: 'impactRoche', sonneuse: 'impactTissu', fondeur: 'impactFonte', noye: 'impactTissu', harponneur: 'impactTissu', crabe: 'impactCoque', pleureuse: 'impactTissu', gardienne: 'impactFonte' };
+const DEATH_SOUND = { squelette: 'mortSquelette', charognard: 'mortCharognard', souffleur: 'mortSouffleur', gangue: 'mortGangue', sonneuse: 'mortSonneuse', fondeur: 'mortFondeur', noye: 'mortNoye', harponneur: 'mortNoye', crabe: 'mortCrabe', pleureuse: 'mortPleureuse', gardienne: 'mortGardienne' };
+const IDLE_SOUND = { squelette: 'cliquetis', charognard: 'belement', souffleur: 'ronflement', gangue: 'grondement', sonneuse: 'murmure', noye: 'gargouillis', harponneur: 'gargouillis', crabe: 'pinces', pleureuse: 'plainte' };
+function updateTheme() { setTheme(world.camp ? 'camp' : world.boss?.alive && world.boss.awake ? 'boss' : world.region === 'cote' ? (world.grid ? 'cale' : 'greve') : world.grid ? 'donjon' : 'landes'); }
+function floatText(x, y, text, color, big = false) { world.effects.push({ x, y, text, color, big, age: 0 }); }
+
+/* ---------- Voyages ---------- */
+function startGame() {
+  unlock();
+  const d = derive(character);
+  player = { x: 0, y: 0, hp: d.maxHp, mana: d.maxMana, dir: { x: 1, y: 0 }, dash: null, pull: null, slow: 0, free: 0, echo: 0, wind: 0, heal: 0, healRate: 0, swing: 0, flash: 0, step: 0, swingTime: 0.3, moving: false, dying: 0, look: appearance(character) };
+  camp = createCamp(); field = null; expedition = []; cooldowns = {};
+  if (!character.stock) { character.stock = rollStock(character.level); persist(); }
+  $('menu').classList.add('hidden');
+  enterCamp('Touchez la route pour partir en expédition.');
+}
+
+function enter(next, x, y) {
+  world = next; world.corpses ||= [];
+  Object.assign(player, { x, y, dash: null, pull: null, slow: 0, echo: 0 }); world.fires = [];
+  target = lootTarget = placeTarget = queued = null; attackTimer = spawnTimer = 0;
+  world.waves = []; world.rings = []; world.shots = []; world.hazards = []; world.effects = [];
+  $('zone').textContent = world.name;
+  $('returnBtn').classList.toggle('hidden', !!world.camp);
+  updateVision(world, player, true);
+  updateHud(); updateTheme();
+}
+
+function enterCamp(text) {
+  const d = derive(character);
+  Object.assign(player, { hp: d.maxHp, mana: d.maxMana, heal: 0, dying: 0 });
+  camp.places = camp.places.filter(p => p.kind !== 'breach');
+  if (field) camp.places.push({ kind: 'breach', name: 'Retour à l’expédition', ...CAMP_BREACH, radius: 0 });
+  enter(camp, ARRIVAL.x, ARRIVAL.y); refreshCamp(); say(text);
+}
+
+const COAST_SHEETS = ['greve', 'mer', 'planches', 'noye', 'harponneur', 'crabe', 'pleureuse'];
+const coastOpen = () => character.quest.index >= 6;
+// Départ du camp : la route se divise à mesure que l'histoire avance.
+function openTravel() {
+  if (!coastOpen() && !character.bossKills) { play('passage'); travel = () => newExpedition(); return; }
+  const go = (id, dest) => { $(id).onclick = () => { hide('travelOverlay'); play('passage'); travel = () => newExpedition(dest); }; };
+  go('goLandes', 'landes'); go('goFonderie', 'fonderie'); go('goCote', 'cote');
+  $('goFonderie').disabled = !character.bossKills; $('goCote').disabled = !coastOpen();
+  stopStick(); keys = {}; show('travelOverlay');
+}
+
+function newExpedition(dest = 'landes') {
+  if (dest === 'cote') loadAll(COAST_SHEETS);
+  expedition = [dest === 'cote' ? createCoast(character.level) : createWorld(character.level)]; field = expedition[0];
+  character.stock = rollStock(character.level); persist();
+  enter(field, 0, 0); say(dest === 'cote' ? 'Le vent sent le sel. La flèche mène à la cale.' : 'Les landes ont changé. La flèche mène à la Fonderie.');
+  if (dest === 'fonderie') changeDepth(1);
+}
+
+// Passe d'un niveau de l'expédition à l'autre : 0 = landes, puis la Fonderie.
+function changeDepth(step) {
+  const depth = (world.depth || 0) + step;
+  const region = world.region || 'landes';
+  if (depth === 1) load(region === 'cote' ? 'gardienne' : 'fondeur');
+  expedition[depth] ||= createDungeon(depth, character.level + (region === 'cote' ? 2 : 0), character.pages, Math.random, region);
+  const next = expedition[depth], stairs = next.places.find(p => p.kind === (step > 0 ? 'up' : 'down'));
+  play('passage'); field = next; enter(next, stairs.x + 40, stairs.y + 40);
+  say(next.boss?.alive ? region === 'cote' ? 'Quelque part dans la cale, une lampe grésille.' : 'Une chaleur lourde monte du creuset…' : next.name);
+}
+
+const dropBreach = () => { for (const w of expedition) if (w) w.places = w.places.filter(p => p.kind !== 'breach'); };
+function addBreach(x, y, opening) {
+  dropBreach();
+  const breach = { kind: 'breach', name: 'Vers le camp', x, y, radius: 0, opening };
+  world.places.push(breach); field = world; return breach;
+}
+
+// La brèche s'ouvre sous les pieds du héros, qui la prend s'il ne bouge pas.
+function openBreach() {
+  if (!world || world.camp || paused() || player.dying > 0) return;
+  placeTarget = addBreach(player.x, player.y, 2); target = lootTarget = queued = null;
+  play('breche'); say('La brèche s’ouvre… restez près d’elle.');
+}
+
+function interact(place) {
+  if (place.kind === 'merchant') openTrade('shop');
+  else if (place.kind === 'stash') openTrade('stash');
+  else if (place.kind === 'npc') talkTo(place.who);
+  else if (place.kind === 'pet') { sound('belement', place, { rate: 1.25 }); say('Grisou vous regarde avec beaucoup de politesse.'); }
+  else if (place.kind === 'crucible') openForge();
+  else if (place.kind === 'page') readPage(place);
+  else if (place.kind === 'gate') openTravel();
+  else if (place.kind === 'buoy') ringBuoy(place)
+  else if (place.kind === 'down') travel = () => changeDepth(1);
+  else if (place.kind === 'up') travel = () => changeDepth(-1);
+  else if (place.kind === 'chest') { if (!place.opened) { openChest(world, place, character.level, derive(character).find); if (place.rich) for (let i = 0; i < 3; i++) world.loot.push({ x: place.x + 40 - i * 34, y: place.y + 48, kind: 'item', item: rollItem(character.level + 3, Math.random, i ? 1 : 5) }); sound('coffre', place); say('Le coffre cède.'); } }
+  else if (world.camp) travel = () => {
+    play('passage');
+    const { x, y } = field.places.find(p => p.kind === 'breach'); dropBreach();
+    enter(field, x, y); say('La brèche se referme derrière vous.');
+  };
+  else travel = () => { play('passage'); enterCamp('Vous êtes au camp. La brèche vous attend.'); };
+}
+
+/* ---------- La bouée-cloche : trois vagues, puis un coffre ---------- */
+function ringBuoy(place) {
+  sound('cloche', place, { rate: 0.8 });
+  if (place.rung) { say('La bouée-cloche s’est tue.'); return; }
+  place.rung = true; world.event = { wave: 0, wait: 1.5, foes: [], x: place.x, y: place.y };
+  say('La mer a entendu. Tenez bon !');
+}
+const BUOY_WAVES = [['noye', 'noye', 'noye', 'harponneur'], ['crabe', 'crabe', 'pleureuse', 'harponneur'], ['noye', 'noye', 'crabe', 'pleureuse', 'harponneur', 'noye']];
+function updateEvent(dt) {
+  const e = world.event;
+  if (!e || e.foes.some(f => f.alive)) return;
+  if ((e.wait -= dt) > 0) return;
+  if (e.wave >= BUOY_WAVES.length) {
+    world.event = null; world.places.push({ kind: 'chest', name: 'Coffre rendu par la mer', x: e.x + 50, y: e.y + 50, radius: 14, rich: true });
+    play('rare'); say('La mer se retire. Elle a laissé quelque chose.'); progress('buoy'); return;
+  }
+  const types = BUOY_WAVES[e.wave++]; e.wait = 1.2; play('vague'); say(`Vague ${e.wave} sur ${BUOY_WAVES.length}`);
+  e.foes = types.map((type, i) => {
+    const a = i / types.length * Math.PI * 2 + e.wave, f = makeEnemy(type, e.x + Math.cos(a) * 230, e.y + Math.sin(a) * 230, character.level + 2, Math.random, e.wave === 3 && i === 0);
+    f.awake = true; f.stun = 0.5; moveActor(world, f, 0, 0, f.radius); world.enemies.push(f); world.rings.push({ x: f.x, y: f.y, radius: 34, age: 0, life: 0.5 }); return f;
+  });
+}
+
+/* ---------- Quêtes et dialogues ---------- */
+const quest = () => QUESTS[character.quest.index];
+const show = id => $(id).classList.remove('hidden'), hide = id => $(id).classList.add('hidden');
+
+function progress(event, amount = 1) {
+  const q = quest(), s = character.quest;
+  if (!q || s.state !== 'active' || q.event !== event) return;
+  s.count = Math.min(q.need, s.count + amount);
+  if (s.count >= q.need) { s.state = 'ready'; play('quete'); say(`${q.title} : retournez voir ${PEOPLE[q.giver].name.split(',')[0]}.`); }
+  persist(); updateQuest();
+}
+function questLine() {
+  const q = quest(), s = character.quest;
+  if (!q) return 'Journal';
+  const who = PEOPLE[q.giver].name.split(',')[0];
+  return s.state === 'offer' ? `Parlez à ${who}` : s.state === 'ready' ? `Retournez voir ${who}` : `${q.goal} : ${s.count} / ${q.need}`;
+}
+function updateQuest() { $('questText').textContent = questLine(); refreshCamp(); }
+function refreshCamp() {
+  if (!camp) return;
+  const q = quest(), s = character.quest;
+  for (const p of camp.places) if (p.kind === 'npc') p.mark = q && q.giver === p.who && s.state !== 'active' ? s.state : null;
+  if (character.crucible && !camp.places.some(p => p.kind === 'crucible')) camp.places.push({ ...CRUCIBLE });
+}
+
+function talkTo(who) {
+  const q = quest(), s = character.quest;
+  if (q && q.giver === who) {
+    if (s.state === 'offer') return speak(who, q.offer, () => {
+      s.state = 'active'; s.count = 0; play('quete'); say(`Nouvelle quête : ${q.title}.`);
+      if (q.event === 'page') progress('page', Math.min(q.need, character.pages));
+      persist(); updateQuest();
+    }, 'Accepter');
+    if (s.state === 'ready') return speak(who, q.done, () => reward(q), 'Terminer');
+    return speak(who, [q.idle]);
+  }
+  if (!q && who === 'ilse') return speak(who, [TALK.epilogue]);
+  const lines = TALK[who]; speak(who, [lines[Math.floor(Math.random() * lines.length)]]);
+}
+
+function speak(who, lines, after = null, last = 'Au revoir') {
+  let i = 0; stopStick(); keys = {};
+  $('portrait').style.backgroundPosition = `${-PEOPLE[who].portrait * 120}px 0`;
+  $('speaker').textContent = PEOPLE[who].name;
+  const line = () => { $('speech').textContent = lines[i]; $('talkNext').textContent = i < lines.length - 1 ? 'Continuer' : last; };
+  $('talkNext').onclick = () => { if (++i < lines.length) return line(); hide('talkOverlay'); after?.(); };
+  $('talkLater').classList.toggle('hidden', last !== 'Accepter');
+  line(); show('talkOverlay');
+}
+
+function give(item) {
+  const free = character.inventory.indexOf(null);
+  if (free >= 0) character.inventory[free] = item;
+  else camp.loot.push({ x: player.x + 26, y: player.y + 12, kind: 'item', item });
+  if (item.quality === 'unique' && !character.found.includes(item.name)) character.found.push(item.name);
+  return item.name;
+}
+function reward(q) {
+  const r = q.reward, got = [];
+  if (r.gold) { character.gold += r.gold; got.push(`${r.gold} or`); }
+  if (r.potions) { character.potions += r.potions; got.push(`${r.potions} potions`); }
+  if (r.tears) { character.tears += r.tears; got.push(`${r.tears} larmes de fonte`); }
+  if (r.skill) { character.skillPoints += r.skill; got.push('1 point de compétence'); }
+  if (r.item) got.push(give(rollItem(character.level + 1, Math.random, 0, 0, { type: r.item, quality: 'rare' })));
+  if (r.unique) got.push(give(makeUnique(r.unique)));
+  if (r.crucible) { character.crucible = true; got.push('le Creuset'); }
+  character.quest = { index: character.quest.index + 1, state: 'offer', count: 0 };
+  play(r.unique ? 'unique' : 'niveau'); persist(); updateHud(); updateQuest(); say(`Reçu : ${got.join(', ')}.`);
+}
+
+function readPage(place) {
+  if (place.opened || character.pages >= PAGES.length) return;
+  place.opened = true; character.pages++; play('page'); progress('page'); persist(); openJournal(character.pages - 1);
+}
+function openJournal(page = null) {
+  if (!world) return;
+  stopStick(); keys = {};
+  const box = $('journal'), q = quest(); box.replaceChildren();
+  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
+  const entry = i => { add('strong', PAGES[i][0], 'item-rare'); add('p', PAGES[i][1]); };
+  if (page !== null) { add('div', `Registre d'Orvain, page ${page + 1} sur ${PAGES.length}`, 'sub'); entry(page); }
+  else {
+    if (q) { add('strong', q.title, 'item-rare'); add('p', questLine()); } else add('p', 'Le battant est au camp. Il reste à trouver du bronze et une hauteur. La suite viendra.');
+    add('div', `Quêtes accomplies : ${character.quest.index} / ${QUESTS.length}`, 'sub');
+    add('div', `Registre d'Orvain : ${character.pages} / ${PAGES.length} pages`, 'section-label');
+    for (let i = 0; i < character.pages; i++) entry(i);
+    if (!character.pages) add('p', 'Aucune page retrouvée.', 'sub');
+  }
+  show('journalOverlay'); box.parentElement.scrollTop = 0;
+}
+
+/* ---------- Le Creuset ---------- */
+let confirming = null, fusing = null;
+function openForge() { fusing = null; selected = null; confirming = null; stopStick(); keys = {}; renderForge(); show('forgeOverlay'); }
+function renderForge(note = '') {
+  $('forgeTears').textContent = `Larmes de fonte : ${character.tears}`;
+  const first = fusing !== null ? character.inventory[fusing] : null;
+  if (fusing !== null && !first) fusing = null;
+  const redraw = () => { confirming = null; renderForge(); };
+  $('forgeWorn').replaceChildren(...SLOTS.map(key => slotButton(character.equipment[key], TYPE_LABELS[key], { where: 'worn', key }, redraw)));
+  $('forgeBag').replaceChildren(...character.inventory.map((item, key) => slotButton(item, 'Vide', { where: 'bag', key }, redraw)));
+  if (first) { // pendant une fusion, seuls les objets de même qualité restent disponibles
+    for (const b of $('forgeWorn').children) b.disabled = true;
+    [...$('forgeBag').children].forEach((b, i) => { b.disabled = i === fusing || character.inventory[i]?.quality !== first.quality; if (i === fusing) b.classList.add('selected'); });
+  }
+  const box = $('forgeDetails'); box.replaceChildren();
+  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
+  const from = selected && (selected.where === 'bag' ? character.inventory : character.equipment), item = from?.[selected.key];
+  if (note) add('div', note, 'item-unique');
+  if (first) {
+    const second = selected?.where === 'bag' && selected.key !== fusing ? character.inventory[selected.key] : null, { cost } = FUSION[first.quality];
+    add('strong', titleOf(first), `item-${first.quality}`); add('div', second ? `et ${titleOf(second)}` : `Choisissez un second objet ${first.quality}.`, second ? `item-${second.quality}` : 'sub');
+    for (const [q, chance] of Object.entries(fusionOdds(first.quality, character.essentialBonus))) add('div', q === first.quality ? (q === 'unique' ? `${chance} % : un des deux est rendu` : `${chance} % : un autre objet ${q}`) : `${chance} % : ${q}`, `item-${q}`);
+    if (first.quality === 'unique') add('div', `Essentiel réservé à votre classe : ${CLASS_LABELS[character.class]}. Chaque échec ajoute 15 % à la tentative suivante.`, 'sub');
+    add('div', 'Les deux objets sont consumés, avec leur attisage et leur empreinte.', 'sub');
+    const b = add('button', `Fusionner : ${cost} larme${cost > 1 ? 's' : ''}`, 'ui-btn on'); b.disabled = !second || character.tears < cost;
+    b.onclick = () => {
+      const from = first.quality, made = fuse(first, second, character), better = ['normal', 'magique', 'rare', 'unique', 'essentiel'];
+      character.tears -= cost; character.inventory[fusing] = made; character.inventory[selected.key] = null;
+      selected = { where: 'bag', key: fusing }; fusing = null;
+      if (made.quality === 'unique' && !character.found.includes(made.name)) character.found.push(made.name);
+      const up = better.indexOf(made.quality) > better.indexOf(from);
+      play(up ? 'fusion' : 'fusionRate'); if (up && ['unique', 'essentiel'].includes(made.quality)) play('unique');
+      progress('fuse'); persist(); updateHud(); renderForge(`${up ? 'La fonte a pris' : 'La fonte a refroidi trop vite'} : ${made.name}, ${made.quality}.`);
+    };
+    add('button', 'Annuler', 'ui-btn').onclick = () => { selected = { where: 'bag', key: fusing }; fusing = null; renderForge(); };
+    return;
+  }
+  if (!item) {
+    add('div', 'Choisissez un objet à travailler.');
+    add('div', `Procédés connus : attiser, fondre, fusionner${character.bossKills >= UNLOCK.recast ? ', refondre' : ''}${character.bossKills >= UNLOCK.imprint ? ', couler une empreinte' : ''}.`, 'sub');
+    if (character.bossKills < UNLOCK.imprint) add('div', 'Endormir Orvain à nouveau révélera d’autres procédés.', 'sub');
+    return;
+  }
+  add('strong', titleOf(item), `item-${item.quality}`); itemLines(item).forEach(line => add('div', line));
+  // Une action qui détruit demande deux touchers.
+  const action = (id, label, cost, run, destroys = false) => {
+    const b = add('button', confirming === id ? 'Confirmer ?' : `${label}${cost ? ` : ${cost} larmes` : ''}`, 'ui-btn' + (confirming === id ? ' on' : ''));
+    b.disabled = character.tears < cost;
+    b.onclick = () => {
+      if (destroys && confirming !== id) { confirming = id; return renderForge(); }
+      confirming = null; character.tears -= cost; const text = run(); play('coulee');
+      const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
+      persist(); updateHud(); renderForge(text);
+    };
+  };
+  const heat = item.temper || 0;
+  if (heat < MAX_TEMPER) { const g = temperGain(item); action('temper', `Attiser (${STAT_LABELS[g.key](g.amount)})`, TEMPER_COST[heat], () => { temper(item); progress('temper'); return `${titleOf(item)} rougeoie.`; }); }
+  else add('div', 'Attisé au maximum.', 'sub');
+  if (character.bossKills >= UNLOCK.recast && (item.quality === 'magique' || item.quality === 'rare')) {
+    action('recast', heat ? 'Refondre (perd son attisage)' : 'Refondre ses propriétés', recastCost(item), () => { from[selected.key] = recast(item, character.level); return 'Le métal a pris une autre forme.'; }, true);
+  }
+  if (character.bossKills >= UNLOCK.imprint && item.quality === 'rare' && !item.imprint) {
+    const sources = character.inventory.map((u, i) => [u, i]).filter(([u]) => u?.quality === 'unique' && u.type === item.type);
+    for (const [u, i] of sources) action(`imprint${i}`, `Couler l'empreinte de ${u.name}, qui sera détruit`, IMPRINT_COST, () => { imprint(item, u); character.inventory[i] = null; return `Le pouvoir de ${u.name} vit désormais ici.`; }, true);
+    if (!sources.length) add('div', 'Avec un unique du même type dans le sac, vous pourriez couler son empreinte ici.', 'sub');
+  }
+  if (selected.where === 'bag' && FUSION[item.quality]) { const b = add('button', 'Fusionner avec…', 'ui-btn'); b.disabled = !character.inventory.some((o, i) => o && i !== selected.key && o.quality === item.quality); b.onclick = () => { fusing = selected.key; selected = null; renderForge(); }; }
+  const value = meltValue(item);
+  if (value && selected.where === 'bag') action('melt', `Fondre, rend ${value} larme${value > 1 ? 's' : ''}`, 0, () => { from[selected.key] = null; character.tears += value; selected = null; return `+${value} larme${value > 1 ? 's' : ''} de fonte.`; }, true);
+}
+
+/* ---------- Marchande et coffre ---------- */
+function openTrade(mode) {
+  trade = mode; selected = null; stopStick(); keys = {};
+  renderTrade(); $('tradeOverlay').classList.remove('hidden');
+}
+function closeTrade() { $('tradeOverlay').classList.add('hidden'); selected = null; }
+
+function growBag() {
+  while (character.inventory.length < BAG_MAX) { character.inventory.push(null); if (character.inventory.length % BAG_STEP === 0) break; }
+  persist();
+}
+
+function renderTrade(note = '') {
+  const shop = trade === 'shop', other = shop ? character.stock : character.stash;
+  $('tradeTitle').textContent = shop ? 'Odrane, chineuse' : 'Coffre';
+  $('tradeGold').textContent = `Or : ${character.gold}`;
+  $('otherTitle').textContent = shop ? 'À vendre' : 'Au coffre';
+  $('otherGrid').replaceChildren(...other.map((item, key) => slotButton(item, shop ? 'Vendu' : 'Vide', { where: 'other', key }, renderTrade)));
+  $('bagTitle').textContent = `Votre sac : ${character.inventory.filter(Boolean).length} / ${character.inventory.length}`;
+  $('tradeBag').replaceChildren(...character.inventory.map((item, key) => slotButton(item, 'Vide', { where: 'bag', key }, renderTrade)));
+
+  const box = $('tradeDetails'); box.replaceChildren();
+  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
+  const from = selected && (selected.where === 'bag' ? character.inventory : other), item = from?.[selected.key];
+  if (item) {
+    describe(add, item);
+    const mine = selected.where === 'bag', to = mine ? other : character.inventory;
+    const price = shop ? (mine ? sellPrice(item) : buyPrice(item)) : 0;
+    const label = !shop ? (mine ? 'Déposer' : 'Reprendre') : mine ? `Vendre ${price} or` : `Acheter ${price} or`;
+    const full = !(shop && mine) && !to.includes(null), poor = shop && !mine && character.gold < price;
+    const button = add('button', label, 'ui-btn'); button.disabled = full || poor;
+    if (full) add('div', mine ? 'Le coffre est plein.' : 'Votre sac est plein.', 'sub');
+    else if (poor) add('div', `Il vous manque ${price - character.gold} or.`, 'sub');
+    button.onclick = () => {
+      from[selected.key] = null;
+      if (shop && mine) { // l'objet vendu reste rachetable s'il y a de la place
+        const free = other.indexOf(null); if (free >= 0) other[free] = item;
+      } else to[to.indexOf(null)] = item;
+      if (shop) character.gold += mine ? price : -price;
+      play(shop ? 'vendre' : 'objet');
+      selected = null; persist(); updateHud();
+      renderTrade(!shop ? `${item.name} : c'est fait.` : `${item.name} ${mine ? 'vendu' : 'acheté'}.`);
+    };
+  } else add('div', note || (shop ? 'Touchez un objet pour l’acheter ou le vendre.' : 'Touchez un objet pour le déplacer.'), 'sub');
+  if (shop) {
+    const potion = add('button', `Potion ${POTION_PRICE} or`, 'ui-btn'); potion.disabled = character.gold < POTION_PRICE;
+    const normals = character.inventory.filter(i => i?.quality === 'normal');
+    if (normals.length) {
+      const total = normals.reduce((t, i) => t + sellPrice(i), 0);
+      add('button', `Vendre les ${normals.length} objets normaux : ${total} or`, 'ui-btn').onclick = () => {
+        character.inventory = character.inventory.map(i => i?.quality === 'normal' ? null : i);
+        character.gold += total; play('vendre'); selected = null; persist(); updateHud(); renderTrade(`Vendu pour ${total} or.`);
+      };
+    }
+    const size = character.inventory.length, cost = BAG_PRICES[size];
+    if (cost) {
+      const grow = add('button', `Sac à ${size + BAG_STEP} places : ${cost} or`, 'ui-btn'); grow.disabled = character.gold < cost;
+      grow.onclick = () => { character.gold -= cost; play('equiper'); growBag(); updateHud(); renderTrade(`Votre sac compte ${character.inventory.length} places.`); };
+    }
+    potion.onclick = () => { character.gold -= POTION_PRICE; character.potions++; play('potionPrise'); persist(); updateHud(); renderTrade(`Potion achetée. Vous en avez ${character.potions}.`); };
+  }
+}
+
+/* ---------- Interface ---------- */
+function updateHud() {
+  if (player) player.look = appearance(character);
+  const d = derive(character), hp = player ? player.hp : d.maxHp;
+  $('stats').textContent = `Barbare · Niveau ${character.level}`;
+  $('gold').textContent = `Or : ${character.gold}`;
+  $('potionCount').textContent = character.potions;
+  $('hpbar').style.width = Math.max(0, Math.min(100, hp / d.maxHp * 100)) + '%';
+  $('hptext').textContent = `${Math.max(0, Math.ceil(hp))} / ${d.maxHp}`;
+  updateMana(d);
+  const points = character.skillPoints + character.attributePoints;
+  $('heroBadge').textContent = points; $('heroBadge').classList.toggle('hidden', !points);
+  $('xpbar').style.width = character.xp / xpToNext(character.level) * 100 + '%';
+  $('saveinfo').textContent = `Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;
+}
+
+function updateMana(d = derive(character)) {
+  const mana = player ? player.mana : d.maxMana;
+  $('manabar').style.width = Math.min(100, mana / d.maxMana * 100) + '%';
+  $('manatext').textContent = `${Math.floor(mana)} / ${d.maxMana}`;
+  character.slots.forEach((id, i) => {
+    const button = $('skill' + i), s = id && SKILLS[id];
+    button.classList.toggle('off', !s || mana < s.cost);
+    button.style.setProperty('--cd', s ? Math.max(0, cooldowns[id] || 0) / s.cooldown : 0);
+  });
+}
+
+const iconSvg = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SKILLS[id].icon}" fill="currentColor" fill-rule="evenodd"/></svg>`;
+function updateSlots() {
+  character.slots.forEach((id, i) => {
+    $('skill' + i).innerHTML = id ? iconSvg(id) : `<span>${i + 1}</span>`;
+    $('skill' + i).setAttribute('aria-label', id ? SKILLS[id].name : `Emplacement ${i + 1} vide`);
+  });
+}
+
+function itemLines(item) {
+  return Object.keys(STAT_LABELS).filter(k => item[k]).map(k => STAT_LABELS[k](item[k]));
+}
+
+const titleOf = item => item.temper ? `${item.name} +${item.temper}` : item.name;
+
+function slotButton(item, label, ref, redraw = renderInventory) {
+  const button = document.createElement('button');
+  button.className = 'slot' + (item ? ` item-${item.quality} full` : ' empty');
+  if (selected && selected.where === ref.where && selected.key === ref.key) button.classList.add('selected');
+  if (item) {
+    const icon = document.createElement('i'), n = baseOf(item).icon;
+    icon.className = 'icon'; icon.style.backgroundPosition = `${-(n % 8) * 48}px ${-Math.floor(n / 8) * 48}px`;
+    button.append(icon); button.setAttribute('aria-label', item.name);
+    if (item.temper) { const t = document.createElement('b'); t.textContent = `+${item.temper}`; button.append(t); }
+  } else button.textContent = label;
+  button.disabled = !item;
+  button.onclick = () => { selected = ref; redraw(); };
+  return button;
+}
+
+function describe(add, item) {
+  add('strong', titleOf(item), `item-${item.quality}`);
+  if (item.class) add('div', `Réservé : ${CLASS_LABELS[item.class]}`, 'item-essentiel');
+  if (item.imprint) add('div', `Empreinte : ${item.imprint}`, 'item-unique');
+  add('div', `${TYPE_LABELS[item.type]} · ${item.quality === 'unique' || item.base === item.name ? '' : `${item.base || item.name} · `}${item.quality}`, 'sub');
+  itemLines(item).forEach(line => add('div', line));
+  const slots = item.type === 'ring' ? ['ring', 'ring2'] : [item.type];
+  if (slots.some(slot => character.equipment[slot] === item)) return;
+  for (const slot of slots) {
+    const worn = character.equipment[slot];
+    if (worn) add('div', `Porté : ${worn.name} (${itemLines(worn).join(', ')})`, 'sub');
+  }
+  if (!slots.some(slot => character.equipment[slot])) add('div', 'Rien de porté à cet emplacement.', 'sub');
+}
+
+const ORDER = ['essentiel', 'unique', 'rare', 'magique', 'normal'];
+function sortBag() {
+  const size = character.inventory.length;
+  const items = character.inventory.filter(Boolean).sort((a, b) => ORDER.indexOf(a.quality) - ORDER.indexOf(b.quality) || SLOTS.indexOf(a.type) - SLOTS.indexOf(b.type) || baseOf(a).icon - baseOf(b).icon);
+  character.inventory = Array.from({ length: size }, (_, i) => items[i] || null);
+  selected = null; persist(); play('objet'); renderInventory();
+}
+
+function renderInventory() {
+  const d = derive(character);
+  $('equipStats').textContent = `Dégâts ${d.damage} · Critique ${d.critical} % · Défense ${d.defense} · Vie ${d.maxHp} · Mana ${d.maxMana}`;
+  $('equipment').replaceChildren(...SLOTS.map(key => slotButton(character.equipment[key], TYPE_LABELS[key], { where: 'worn', key })));
+  $('invTitle').textContent = `Sac : ${character.inventory.filter(Boolean).length} / ${character.inventory.length}`;
+  $('invGrid').replaceChildren(...character.inventory.map((item, key) => slotButton(item, 'Vide', { where: 'bag', key })));
+
+  const box = $('details'); box.replaceChildren();
+  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
+  const item = selected && (selected.where === 'bag' ? character.inventory[selected.key] : character.equipment[selected.key]);
+  if (!item) {
+    add('div', 'Touchez un objet pour voir ses propriétés.', 'sub');
+    add('div', `Objets uniques découverts : ${character.found.length} / ${UNIQUES.length}`, 'item-unique');
+    add('div', UNIQUES.map(u => character.found.includes(u.name) ? u.name : '???').join(' · '), 'sub');
+    return;
+  }
+
+  describe(add, item);
+  if (selected.where === 'bag') {
+    const both = item.type === 'ring' && character.equipment.ring && character.equipment.ring2;
+    if (both) for (const [slot, n] of [['ring', 1], ['ring2', 2]]) add('button', `Remplacer l'anneau ${n}`, 'ui-btn').onclick = () => equipItem(selected.key, slot);
+    else add('button', 'Équiper', 'ui-btn').onclick = () => equipItem(selected.key);
+    add('button', 'Jeter', 'ui-btn').onclick = () => discardItem(selected.key);
+  } else add('button', 'Retirer', 'ui-btn').onclick = () => {
+    const free = character.inventory.indexOf(null);
+    if (free < 0) { say('Sac plein.'); play('sansMana'); return; }
+    character.inventory[free] = item; character.equipment[selected.key] = null; selected = null;
+    const now = derive(character); player.hp = Math.min(player.hp, now.maxHp); player.mana = Math.min(player.mana, now.maxMana);
+    play('equiper'); persist(); updateHud(); renderInventory();
+  };
+}
+
+function openInventory() { if (!world) return; selected = null; renderInventory(); $('inventoryOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
+function closeInventory() { $('inventoryOverlay').classList.add('hidden'); }
+
+/* ---------- Fiche du héros ---------- */
+function renderHero() {
+  const d = derive(character);
+  $('heroStats').textContent = `Dégâts ${d.damage} · Critique ${d.critical} % · Vitesse +${d.haste} % · Défense ${d.defense} · Vie ${d.maxHp} · Mana ${d.maxMana}`;
+  $('attrTitle').textContent = `Attributs — ${character.attributePoints} à répartir`;
+  $('skillTitle').textContent = `Compétences — ${character.skillPoints} à répartir`;
+  $('attributes').replaceChildren(...Object.entries(ATTRIBUTES).map(([id, a]) => {
+    const row = document.createElement('div'); row.className = 'attr';
+    row.innerHTML = `<div><b>${a.name} ${character.attributes[id]}</b><small>${a.text}</small></div>`;
+    const plus = document.createElement('button'); plus.className = 'ui-btn'; plus.textContent = '+';
+    plus.setAttribute('aria-label', `Augmenter ${a.name}`); plus.disabled = !character.attributePoints;
+    plus.onclick = () => { character.attributePoints--; character.attributes[id]++; refreshHero(); };
+    row.append(plus); return row;
+  }));
+  for (const [branch, el] of [['Fournaise', 'treeFire'], ['Rempart', 'treeGuard']]) {
+    $(el).replaceChildren(...Object.entries(SKILLS).filter(([, s]) => s.branch === branch).map(([id, s]) => {
+      const rank = character.skills[id] || 0, node = document.createElement('button');
+      node.className = 'node' + (rank ? ' known' : lockReason(character, id) ? ' locked' : ' ready') + (chosenSkill === id ? ' selected' : '');
+      node.innerHTML = `${iconSvg(id)}<span>${s.name}<small>${rank ? `Rang ${rank} / ${MAX_RANK}` : `Niveau ${s.level}`}</small></span>`;
+      node.onclick = () => { chosenSkill = id; renderHero(); };
+      return node;
+    }));
+  }
+  const id = chosenSkill, rank = character.skills[id] || 0, s = skillAt(id, Math.max(1, rank)), reason = lockReason(character, id);
+  const box = $('skillDetails');
+  box.innerHTML = `<strong>${s.name}</strong><div>${s.description}</div>`
+    + (s.passive ? '' : `<div class="sub">${s.cost} mana · recharge ${String(s.cooldown).replace('.', ',')} s</div>`)
+    + (rank && rank < MAX_RANK ? `<div class="sub">Rang ${rank + 1} : ${skillAt(id, rank + 1).description}</div>` : '')
+    + (reason ? `<div class="sub">${reason}</div>` : '');
+  const button = (text, action, on) => {
+    const b = document.createElement('button'); b.className = 'ui-btn' + (on ? ' on' : ''); b.textContent = text; b.onclick = action; box.append(b);
+  };
+  if (!reason) button(rank ? 'Améliorer' : 'Apprendre', () => { learn(character, id); updateSlots(); refreshHero(); });
+  if (rank && !s.passive) character.slots.forEach((old, i) => button(`Bouton ${i + 1}`, () => {
+    const from = character.slots.indexOf(id);
+    if (from >= 0) character.slots[from] = old;
+    character.slots[i] = id; updateSlots(); refreshHero();
+  }, old === id));
+}
+function refreshHero() { persist(); updateHud(); renderHero(); }
+function openHero() { if (!world) return; renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
+function closeHero() { $('heroOverlay').classList.add('hidden'); }
+function resetBuild() {
+  Object.assign(character, freshBuild(character.level));
+  const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
+  updateSlots(); refreshHero();
+}
+
+/* ---------- Objets ---------- */
+function equipItem(index, slot = null) {
+  const item = character.inventory[index];
+  if (!item) return;
+  if (item.class && item.class !== character.class) { say(`Réservé : ${CLASS_LABELS[item.class]}.`); play('sansMana'); return; }
+  slot ||= item.type === 'ring' && character.equipment.ring ? 'ring2' : item.type;
+  if (!(slot in character.equipment)) return;
+  character.inventory[index] = character.equipment[slot];
+  character.equipment[slot] = item;
+  const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
+  selected = { where: 'worn', key: slot };
+  play('equiper'); persist(); updateHud(); renderInventory(); say(`${item.name} équipé.`);
+}
+
+function discardItem(index) {
+  const item = character.inventory[index];
+  if (!item) return;
+  character.inventory[index] = null; selected = null;
+  world.loot.push({ x: player.x, y: player.y, kind: 'item', item, ignored: true, heard: true }); play('chuteObjet');
+  persist(); renderInventory(); say(`${item.name} jeté au sol.`);
+}
+
+function pickup(drop) {
+  if (drop.kind === 'gold') { character.gold += drop.amount; play('or'); floatText(drop.x, drop.y, `+${drop.amount} or`, '#e6c45f'); }
+  else if (drop.kind === 'potion') { character.potions++; play('potionPrise'); say('Potion récupérée.'); }
+  else {
+    const index = character.inventory.findIndex(x => !x);
+    // « ignored » évite de répéter l'alerte tant que l'on reste sur l'objet.
+    if (index < 0) { drop.ignored = true; play('sansMana'); say('Sac plein. Jetez un objet pour faire de la place.'); return; }
+    character.inventory[index] = drop.item; play('objet');
+    if (drop.item.quality === 'unique' && !character.found.includes(drop.item.name)) {
+      character.found.push(drop.item.name); say(`${drop.item.name} ! Objet unique ${character.found.length} / ${UNIQUES.length}.`);
+    } else say(`${drop.item.name} ramassé.`);
+  }
+  drop.taken = true; persist(); updateHud();
+}
+
+/* ---------- Combat ---------- */
+function gainXp(amount) {
+  character.xp += amount;
+  while (character.xp >= xpToNext(character.level)) {
+    character.xp -= xpToNext(character.level); character.level++;
+    character.skillPoints++; character.attributePoints += POINTS_PER_LEVEL;
+    const d = derive(character); player.hp = d.maxHp; player.mana = d.maxMana;
+    floatText(player.x, player.y, `Niveau ${character.level}`, '#ffd98a', true);
+    play('niveau'); say(`Niveau ${character.level} atteint. Ouvrez Héros pour progresser.`);
+  }
+}
+
+function roll(power = 1, skill = false) {
+  const d = derive(character), critical = Math.random() * 100 < d.critical;
+  return { critical, amount: Math.round(d.damage * power * (skill ? 1 + d.skill / 100 : 1) * (0.85 + Math.random() * 0.3) * (critical ? 2 : 1)) };
+}
+
+function damageEnemy(enemy, amount, critical = false, color = '#f3ead6') {
+  if (!enemy.alive) return;
+  const perks = derive(character);
+  if (perks.ramBane && enemy.type === 'charognard') amount *= 2;
+  const trait = TRAITS[enemy.trait], shell = FAMILIES[enemy.type].shell;
+  if (enemy.veiled) { amount = Math.max(1, Math.round(amount * 0.3)); color = '#9fd6cc'; }
+  if (shell && !(enemy.stun > 0)) { amount = Math.max(1, Math.round(amount * shell)); color = '#b8a89a'; }
+  if (trait?.armor) amount = Math.max(1, Math.round(amount * trait.armor));
+  if (enemy.boss) {
+    amount = Math.max(1, Math.round(amount * (1 + perks.bossDamage / 100) * (enemy.open > 0 ? FURNACE.open : FURNACE.closed)));
+    if (!(enemy.open > 0)) color = '#9a938a';
+  }
+  sound(HIT_SOUND[enemy.type], enemy, { gain: color === '#ff9a4a' ? 0.25 : 1 });
+  if (critical) sound('critique', enemy);
+  enemy.flash = 0.12; enemy.hp -= amount;
+  floatText(enemy.x, enemy.y, critical ? `${amount} !` : amount, critical ? '#ffb13d' : color, critical);
+  if (enemy.hp > 0) return;
+  enemy.alive = false;
+  world.corpses.push({ type: enemy.type, x: enemy.x, y: enemy.y, dir: enemy.dir, champion: enemy.champion, legend: enemy.legend, scale: enemy.scale, age: 0 });
+  if (target === enemy) { target = null; queued = null; }
+  sound(DEATH_SOUND[enemy.type], enemy);
+  dropLoot(world, enemy, character.level, perks, !character.found.includes('Bandeau d’Orvain'));
+  if (perks.killHeal) player.hp = Math.min(perks.maxHp, player.hp + perks.killHeal);
+  if (perks.fireDeath && enemy.burn > 0) {
+    world.rings.push({ x: enemy.x, y: enemy.y, radius: 75, age: 0, life: 0.35 }); sound('braise', enemy);
+    for (const e of [...world.enemies]) if (e.alive && isVisible(world, e) && Math.hypot(e.x - enemy.x, e.y - enemy.y) < 75 + e.radius) damageEnemy(e, Math.round(perks.damage * perks.fireDeath / 100));
+  }
+  gainXp(enemy.minion ? 6 : enemy.xp);
+  if (trait?.blast) hazard(enemy.x, enemy.y, 85, 0.9, enemy.damage * 1.5);
+  const tears = enemy.boss ? 4 : enemy.legend ? 4 : enemy.champion ? 1 : 0;
+  if (tears) { character.tears += tears; floatText(enemy.x + 18, enemy.y - 18, `+${tears} larme${tears > 1 ? 's' : ''}`, '#ffb066'); }
+  if (!enemy.minion) { if (world.region === 'cote') progress('coast'); else if (!world.grid) progress('kill'); if (enemy.type === 'pleureuse') progress('weeper'); if (enemy.type === 'charognard') progress('sheep'); if (enemy.type === 'sonneuse') progress('ringer'); }
+  if (enemy.champion) say(`${enemy.name} est tombé !`);
+  if (enemy.type === 'gardienne') {
+    character.keeperKills++; progress('keeper');
+    for (const e of world.enemies) if (e.minion && e.alive) e.alive = false;
+    world.shots = []; world.hazards = []; updateTheme(); addBreach(enemy.x, enemy.y, 1.5);
+    say('La lampe s’éteint. Le battant roule jusqu’à vos pieds.');
+  } else if (enemy.boss) {
+    character.bossKills++;
+    progress('boss');
+    const gift = character.bossKills === 1 && character.inventory.length < BAG_MAX;
+    if (gift) growBag();
+    for (const e of world.enemies) if (e.minion && e.alive) e.alive = false;
+    world.shots = []; world.hazards = []; updateTheme();
+    addBreach(enemy.x, enemy.y, 1.5);
+    say(gift ? 'Orvain s’éteint. Sa besace agrandit votre sac de 5 places !' : character.crucible && character.bossKills === UNLOCK.recast ? 'Orvain s’endort. Nouveau procédé au Creuset : refondre.' : character.crucible && character.bossKills === UNLOCK.imprint ? 'Orvain s’endort. Nouveau procédé au Creuset : couler une empreinte.' : 'Orvain s’endort. La Fonderie se tait… pour ce soir.');
+  }
+  persist(); updateHud();
+}
+
+function ignite(enemy, power) { enemy.burn = 3; enemy.burnDamage = Math.max(1, Math.round(derive(character).damage * power * (1 + derive(character).skill / 100))); }
+
+function startSwing(at) {
+  player.swingTime = 0.34 / (1 + derive(character).haste / 200); player.swing = player.swingTime; play(player.look.weapon === 2 ? 'elanLourd' : 'elan');
+  if (at) { const dx = at.x - player.x, dy = at.y - player.y, d = Math.hypot(dx, dy) || 1; player.dir = { x: dx / d, y: dy / d }; }
+}
+
+function attack(enemy) {
+  if (attackTimer > 0) return;
+  const d = derive(character);
+  attackTimer = 0.58 / (1 + d.haste / 100); startSwing(enemy);
+  let hit;
+  if (queued === 'braise' && pay('braise')) {
+    const s = skillAt('braise', character.skills.braise);
+    hit = roll(s.power, true); ignite(enemy, s.burn);
+    if (d.braiseSplash) for (const e of [...world.enemies]) if (e !== enemy && e.alive && isVisible(world, e) && Math.hypot(e.x - enemy.x, e.y - enemy.y) < 78 + e.radius) { ignite(e, s.burn); damageEnemy(e, Math.round(hit.amount * d.braiseSplash / 100)); } sound('braise', enemy);
+    world.rings.push({ x: enemy.x, y: enemy.y, radius: 34, age: 0, life: 0.25 });
+  } else hit = roll();
+  queued = null;
+  if (d.leech) player.hp = Math.min(d.maxHp, player.hp + hit.amount * d.leech / 100);
+  damageEnemy(enemy, hit.amount, hit.critical);
+  if (d.bash && enemy.alive && Math.random() * 100 < d.bash) { enemy.stun = enemy.boss ? 0.2 : 1; sound('impactRoche', enemy); }
+  updateHud();
+}
+
+/* ---------- Compétences ---------- */
+function pay(id) {
+  if ((cooldowns[id] || 0) > 0 || (player.mana < SKILLS[id].cost && !(player.free > 0))) return false;
+  if (!(player.free > 0)) player.mana -= SKILLS[id].cost; cooldowns[id] = SKILLS[id].cooldown * (id === 'ruee' ? 1 - derive(character).dashHaste / 100 : 1); return true;
+}
+
+function nearestEnemy(range) {
+  let best = null;
+  for (const e of world.enemies) if (e.alive && isVisible(world, e)) {
+    const d = Math.hypot(e.x - player.x, e.y - player.y);
+    if (d < range) { range = d; best = e; }
+  }
+  return best;
+}
+
+// Vise la cible choisie, sinon l'ennemi le plus proche, sinon droit devant.
+function aim(range) {
+  const e = target?.alive ? target : nearestEnemy(range);
+  if (!e) return player.dir;
+  const dx = e.x - player.x, dy = e.y - player.y, d = Math.hypot(dx, dy) || 1;
+  return { x: dx / d, y: dy / d };
+}
+
+function castCircle(s, factor = 1) {
+  play('cercle', { rate: factor < 1 ? 1.2 : 1 });
+  world.rings.push({ x: player.x, y: player.y, radius: s.radius, age: 0, life: 0.45 });
+  for (const e of [...world.enemies]) {
+    const dx = e.x - player.x, dy = e.y - player.y, d = Math.hypot(dx, dy) || 1;
+    if (!e.alive || d > s.radius + e.radius || !isVisible(world, e)) continue;
+    if (!['heavy', 'charger'].includes(e.ai) && !e.boss) moveActor(world, e, dx / d * 45, dy / d * 45, e.radius);
+    ignite(e, s.burn); const h = roll(s.power * factor, true); damageEnemy(e, h.amount, h.critical);
+  }
+}
+
+function useSkill(slot) {
+  if (!world || paused() || travel || player.dying > 0) return;
+  const id = character.slots[slot];
+  if (!id) { openHero(); return; }
+  if ((cooldowns[id] || 0) > 0) return;
+  if (player.mana < SKILLS[id].cost && !(player.free > 0)) { play('sansMana'); return say('Pas assez de mana.'); }
+  const s = skillAt(id, character.skills[id]);
+
+  if (id === 'braise') {
+    const e = target?.alive ? target : nearestEnemy(190);
+    if (!e) return say('Aucun ennemi à portée.');
+    target = e; lootTarget = null; queued = 'braise';
+    return;
+  }
+  pay(id);
+  if (id === 'onde') {
+    const dir = aim(s.range); player.dir = dir; startSwing();
+    play('onde');
+    for (const a of derive(character).twinWave ? [0, 0.4, -0.4] : [0]) {
+      const turned = { x: dir.x * Math.cos(a) - dir.y * Math.sin(a), y: dir.x * Math.sin(a) + dir.y * Math.cos(a) };
+      world.waves.push({ x: player.x, y: player.y, dir: turned, left: s.range, power: s.power, hit: new Set() });
+    }
+  } else if (id === 'cercle') {
+    startSwing(); castCircle(s); if (derive(character).twinCircle) player.echo = 0.65;
+  } else if (id === 'souffle') {
+    play('souffle'); player.heal = 5; if (derive(character).breathFree) { player.free = 5; say('Le souffle porte vos gestes : compétences gratuites.'); } player.healRate = derive(character).maxHp * s.heal / 5;
+  } else if (id === 'ruee') {
+    play('ruee'); player.dash = { dir: aim(220), left: 0.28, power: s.power, stun: s.stun, hit: new Set() };
+    target = lootTarget = queued = null;
+  }
+  updateHud();
+}
+
+function updateSkills(dt) {
+  const d = derive(character);
+  player.mana = Math.min(d.maxMana, player.mana + d.manaRegen * dt);
+  potionWait = Math.max(0, potionWait - dt); $('potion').style.setProperty('--cd', potionWait / POTION_DELAY);
+  for (const id in cooldowns) cooldowns[id] = Math.max(0, cooldowns[id] - dt);
+  player.free = Math.max(0, player.free - dt); player.wind = Math.max(0, player.wind - dt); player.slow = Math.max(0, player.slow - dt);
+  if (player.echo > 0 && (player.echo -= dt) <= 0 && character.skills.cercle) castCircle(skillAt('cercle', character.skills.cercle), 0.6);
+  for (const f of world.fires) { f.left -= dt; for (const e of world.enemies) if (e.alive && !(e.burn > 2) && Math.hypot(e.x - f.x, e.y - f.y) < 24 + e.radius) ignite(e, 0.3); }
+  world.fires = world.fires.filter(f => f.left > 0);
+  if (player.heal > 0) { player.heal -= dt; player.hp = Math.min(d.maxHp, player.hp + player.healRate * dt); updateHud(); }
+  for (const w of world.waves) {
+    const step = Math.min(w.left, 340 * dt);
+    w.x += w.dir.x * step; w.y += w.dir.y * step; w.left -= step;
+    if (!isFloor(world, w.x, w.y)) { w.left = 0; continue; }
+    for (const e of world.enemies) if (e.alive && !w.hit.has(e) && Math.hypot(e.x - w.x, e.y - w.y) < 24 + e.radius) {
+      w.hit.add(e); const h = roll(w.power, true); damageEnemy(e, h.amount, h.critical);
+    }
+  }
+  world.waves = world.waves.filter(w => w.left > 0);
+  for (const r of world.rings) r.age += dt;
+  world.rings = world.rings.filter(r => r.age < r.life);
+  updateMana(d);
+}
+
+function updateDash(dt) {
+  const { dash } = player, lastFire = world.fires[world.fires.length - 1];
+  if (derive(character).dashFire && !(lastFire && Math.hypot(lastFire.x - player.x, lastFire.y - player.y) < 26)) world.fires.push({ x: player.x, y: player.y, left: 3 });
+  moveActor(world, player, dash.dir.x * 560 * dt, dash.dir.y * 560 * dt, 9);
+  for (const e of world.enemies) if (e.alive && !dash.hit.has(e) && Math.hypot(e.x - player.x, e.y - player.y) < 24 + e.radius) {
+    dash.hit.add(e); e.stun = dash.stun * (e.boss ? 0.25 : 1); const h = roll(dash.power, true); damageEnemy(e, h.amount, h.critical);
+  }
+  if ((dash.left -= dt) <= 0) player.dash = null;
+}
+
+function hurtPlayer(power, attacker = null) {
+  if (travel || player.dying > 0) return;
+  const { defense, thorns, secondWind } = derive(character);
+  const damage = Math.max(1, Math.round(power * (0.85 + Math.random() * 0.3) * 20 / (20 + defense)));
+  player.hp -= damage; player.flash = 0.15; play(player.hp <= 0 ? 'mortHeros' : 'blesse', { gap: 160 });
+  if (thorns && attacker) damageEnemy(attacker, thorns, false, '#c9d98a');
+  floatText(player.x, player.y, `-${damage}`, '#ff7a66');
+  if (player.hp <= 0 && secondWind && !(player.wind > 0)) {
+    player.hp = derive(character).maxHp * secondWind / 100; player.wind = 60; play('cercle'); say('La Peau du Dernier Feu vous retient.');
+    world.rings.push({ x: player.x, y: player.y, radius: 90, age: 0, life: 0.5 });
+  }
+  if (player.hp <= 0) {
+    const lost = Math.ceil(character.gold * DEATH_GOLD_LOSS);
+    player.dying = 1.6; player.hp = 0; target = lootTarget = placeTarget = queued = null;
+    afterDeath = () => {
+      character.gold -= lost; field = null; expedition = []; persist();
+      enterCamp(`Vous êtes tombé. On vous ramène au camp, ${lost} or en moins.`);
+    };
+  }
+  updateHud();
+}
+
+/* ---------- Boucle de jeu ---------- */
+function walk(dx, dy, speed, dt, goal = null) {
+  if (player.slow > 0) speed *= 0.6;
+  const x = player.x, y = player.y;
+  const dir = steer(world, player, { x: dx, y: dy }, 9, { enemies: world.enemies, goal, dt }), l = Math.hypot(dir.x, dir.y);
+  if (l > 0.01) player.dir = { x: dir.x / l, y: dir.y / l };
+  moveActor(world, player, dir.x * speed * dt, dir.y * speed * dt, 9);
+  const moved = Math.hypot(player.x - x, player.y - y), before = player.step;
+  player.step += moved * 0.09;
+  if (Math.floor(before * 0.425) !== Math.floor(player.step * 0.425)) play(world.grid ? 'pasPierre' : 'pasTerre');
+  player.moving = moved > 8 * dt;
+}
+
+function walkTo(point, range, dt) {
+  const dx = point.x - player.x, dy = point.y - player.y, d = Math.hypot(dx, dy);
+  if (d <= range) return true;
+  walk(dx / d, dy / d, Math.min(145 * (1 + derive(character).speed / 100), d / dt), dt, point);
+  return false;
+}
+
+function updatePlayer(dt) {
+  player.moving = false;
+  attackTimer -= dt;
+  player.swing = Math.max(0, player.swing - dt); player.flash = Math.max(0, player.flash - dt);
+  if (player.dash) { player.pull = null; updateDash(dt); return; }
+  if (player.pull) { const p = player.pull; moveActor(world, player, p.x * dt, p.y * dt, 9); if ((p.left -= dt) <= 0) player.pull = null; return; }
+  let sx = stick.x, sy = stick.y;
+  if (keys.arrowleft || keys.q || keys.a) sx--;
+  if (keys.arrowright || keys.d) sx++;
+  if (keys.arrowup || keys.z || keys.w) sy--;
+  if (keys.arrowdown || keys.s) sy++;
+  if (Math.hypot(sx, sy) > 0.12) {
+    const dir = screenToWorldDirection(sx, sy);
+    walk(dir.x, dir.y, 145 * (1 + derive(character).speed / 100), dt); target = lootTarget = placeTarget = queued = null;
+  } else if (target?.alive) {
+    if (walkTo(target, REACH - 14 + target.radius, dt)) {
+      attack(target);
+    }
+  } else if (lootTarget) {
+    if (lootTarget.taken) lootTarget = null;
+    else if (walkTo(lootTarget, 20, dt)) { lootTarget.ignored = false; pickup(lootTarget); lootTarget = null; }
+  }
+  else if (placeTarget) {
+    const place = placeTarget;
+    if (walkTo(place, place.radius + 24, dt) && !(place.opening > 0)) { placeTarget = null; interact(place); }
+  }
+}
+
+function updateEnemies(dt) {
+  const alive = world.enemies = world.enemies.filter(e => e.alive);
+  for (const e of alive) {
+    if (e.burn > 0) {
+      e.burn -= dt; e.burnTick -= dt;
+      if (e.burnTick <= 0) { e.burnTick = 0.75; damageEnemy(e, e.burnDamage, false, '#ff9a4a'); if (!e.alive) continue; }
+    }
+    if (e.stun > 0) { e.stun -= dt; e.flash = Math.max(0, e.flash - dt); continue; }
+    e.flash = Math.max(0, e.flash - dt); e.cooldown -= dt;
+    const d = Math.hypot(player.x - e.x, player.y - e.y), sees = isVisible(world, e);
+    if (!e.awake) {
+      if (!(e.hp < e.maxHp || (sees && d < (world.grid ? 300 : 230)))) continue;
+      e.awake = true;
+      if (e.type === 'charognard') sound('belement', e, { rate: e.legend ? 0.6 : e.champion ? 0.75 : 1, gap: 250 });
+      if (e.legend) { sound('rugissement', e, { rate: 1.25 }); say(`${e.name} !`); }
+      if (e.boss) { sound(e.type === 'gardienne' ? 'corne' : 'rugissement', e); updateTheme(); }
+    } else if (!world.grid && d > 480) { e.awake = false; continue; }
+    if ((e.voice -= dt) <= 0) { e.voice = 4 + Math.random() * 6; if (IDLE_SOUND[e.type]) sound(IDLE_SOUND[e.type], e, { rate: e.legend ? 0.62 : e.champion ? 0.8 : 1, gap: 400 }); }
+    e.veiled = e.ai !== 'support' && alive.some(o => o.ai === 'support' && o.alive && o.awake && !(o.stun > 0) && Math.hypot(o.x - e.x, o.y - e.y) < FAMILIES.pleureuse.veil);
+    e.animTime = Math.max(0, e.animTime - dt); e.open = Math.max(0, e.open - dt);
+    if (e.strike > 0) { // coup de mêlée en cours : on peut encore l'esquiver
+      if ((e.strike -= dt) <= 0 && d < 30 + e.radius) { hurtPlayer(e.damage, e); if (FAMILIES[e.type].slow) player.slow = FAMILIES[e.type].slow; if (TRAITS[e.trait]?.drain) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * TRAITS[e.trait].drain); }
+      continue;
+    }
+    if (e.charge) { updateCharge(e, dt); continue; }
+    if (e.beam) { updateBeam(e, dt); continue; }
+    if (e.opening > 0 && (e.opening -= dt) <= 0) { e.open = FURNACE.time; sound('fourOuvert', e); say('Le four d’Orvain est ouvert : frappez !'); }
+    if (e.wind > 0) { e.wind -= dt; continue; } // immobile pendant une frappe annoncée
+    BRAINS[e.ai](e, d, sees, dt);
+  }
+  for (let i = 0; i < alive.length; i++) {
+    separate(player, alive[i], 12 + alive[i].radius, alive[i].boss ? 1 : 0);
+    for (let j = i + 1; j < alive.length; j++) separate(alive[i], alive[j], alive[i].radius + alive[j].radius + 1, alive[i].boss ? 0 : alive[j].boss ? 1 : 0.5);
+  }
+  if (world.grid) { for (const e of alive) moveActor(world, e, 0, 0, e.radius); moveActor(world, player, 0, 0, 9); }
+}
+
+/* ---------- Comportements des monstres ---------- */
+function stepEnemy(e, dt, away = false) {
+  let dir = pathDirection(world, e, player);
+  e.dir = dir;
+  if (away) { const d = Math.hypot(e.x - player.x, e.y - player.y) || 1; dir = { x: (e.x - player.x) / d, y: (e.y - player.y) / d }; }
+  if (!world.grid) dir = steer(world, e, dir, e.radius, { dt });
+  moveActor(world, e, dir.x * e.speed * dt, dir.y * e.speed * dt, e.radius);
+  e.step += e.speed * dt * 0.12;
+}
+function animate(e, length) { e.animTime = e.animLength = length; const a = angleTo(e); e.dir = { x: Math.cos(a), y: Math.sin(a) }; }
+function shoot(e, angle, speed = 190) {
+  world.shots.push({ x: e.x, y: e.y, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, left: 2.2, damage: e.damage });
+  sound('crachat', e);
+}
+const hazard = (x, y, radius, delay, damage) => world.hazards.push({ x, y, radius, age: 0, delay, damage });
+const angleTo = e => Math.atan2(player.y - e.y, player.x - e.x);
+function summon(e, count) {
+  sound(e.boss ? 'rugissement' : 'cloche', e);
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, s = makeEnemy('squelette', e.x, e.y, e.level, Math.random);
+    Object.assign(s, { minion: true, owner: e, awake: true, stun: 0.6 });
+    moveActor(world, s, Math.cos(a) * 45, Math.sin(a) * 45, s.radius);
+    world.enemies.push(s); world.rings.push({ x: s.x, y: s.y, radius: 26, age: 0, life: 0.5 });
+  }
+}
+
+// Crabe : fonce en ligne droite, puis reste sonné, carapace ouverte.
+function updateCharge(e, dt) {
+  const c = e.charge;
+  if (c.warn > 0) { c.warn -= dt; return; }
+  const x = e.x, y = e.y; moveActor(world, e, c.x * 400 * dt, c.y * 400 * dt, e.radius); c.left -= dt; e.step += dt * 9;
+  if (!c.hit && Math.hypot(player.x - e.x, player.y - e.y) < e.radius + 17) { c.hit = true; if (!player.dash) { hurtPlayer(e.damage * 1.3, e); player.pull = { x: c.x * 230, y: c.y * 230, left: 0.18 }; } }
+  if (c.left <= 0 || Math.hypot(e.x - x, e.y - y) < 120 * dt) { e.charge = null; e.stun = 1.5; e.cooldown = FAMILIES[e.type].rate; sound('impactCoque', e, { rate: 0.7 }); }
+}
+// Gardienne : deux faisceaux opposés qui tournent. Elle ne se protège plus pendant ce temps.
+function updateBeam(e, dt) {
+  const b = e.beam, d = Math.hypot(player.x - e.x, player.y - e.y);
+  if (b.warn > 0) { if ((b.warn -= dt) <= 0) { e.open = b.left; say('Sa lampe est allumée : tournez avec le faisceau et frappez !'); } return; }
+  b.angle += b.spin * dt; b.tick -= dt; b.left -= dt;
+  const gap = Math.abs(Math.sin(angleTo(e) - b.angle));
+  if (d < b.length && b.tick <= 0 && gap < Math.sin(b.width) + 5 / Math.max(20, d) && !player.dash) { b.tick = 0.45; hurtPlayer(e.damage * 0.9); }
+  if (b.left <= 0) { e.beam = null; e.cooldown = 1.4; }
+}
+
+const BRAINS = {
+  harpooner(e, d, sees, dt) {
+    const f = FAMILIES[e.type];
+    if (e.aiming) { // le harpon part après un temps de visée
+      e.aiming = false; const a = angleTo(e);
+      if (sees) { world.shots.push({ x: e.x, y: e.y, from: { x: e.x, y: e.y }, harpoon: true, dx: Math.cos(a) * 330, dy: Math.sin(a) * 330, left: 0.95, damage: e.damage }); sound('harpon', e); }
+      return;
+    }
+    if (!sees || d > f.range) stepEnemy(e, dt); else if (d < 110) stepEnemy(e, dt, true);
+    if (sees && d < f.range + 15 && d > 60 && e.cooldown <= 0) { e.cooldown = f.rate; e.wind = 0.55; e.aiming = true; animate(e, 1); }
+  },
+  charger(e, d, sees, dt) {
+    if (d > 45) stepEnemy(e, dt);
+    if (sees && d < 230 && e.cooldown <= 0) {
+      const a = angleTo(e), x = Math.cos(a), y = Math.sin(a), left = Math.min(0.62, (d + 70) / 400);
+      e.charge = { x, y, left, warn: 0.7, hit: false }; animate(e, 1.3); sound('menace', e, { rate: 1.3 });
+      for (let i = 1; i <= 4; i++) world.hazards.push({ x: e.x + x * left * 100 * i, y: e.y + y * left * 100 * i, radius: 24, age: 0, delay: 0.7, damage: 0, mark: true });
+    } else if (d < 24 + e.radius && e.cooldown > 0.6 && !(e.nip > 0)) { e.nip = 1; e.strike = 0.24; animate(e, 0.45); }
+    e.nip = Math.max(0, (e.nip || 0) - dt / 1.3);
+  },
+  support(e, d, sees, dt) { // reste derrière ses alliés, qu'elle voile de brume
+    const friend = world.enemies.find(o => o.alive && o !== e && o.ai !== 'support' && Math.hypot(o.x - e.x, o.y - e.y) < 420);
+    if (d < 170) stepEnemy(e, dt, true);
+    else if (friend && Math.hypot(friend.x - e.x, friend.y - e.y) > 110) { const l = Math.hypot(friend.x - e.x, friend.y - e.y); moveActor(world, e, (friend.x - e.x) / l * e.speed * dt, (friend.y - e.y) / l * e.speed * dt, e.radius); e.step += e.speed * dt * 0.12; }
+    else if (d > 260) stepEnemy(e, dt);
+    if (e.cooldown <= 0) { e.cooldown = 4.5; if (sees) { animate(e, 1); sound('plainte', e); if (!friend) shoot(e, angleTo(e), 150); } }
+  },
+  keeper(e, d, sees, dt) {
+    if (d > 62) stepEnemy(e, dt);
+    if (!e.enraged && e.hp < e.maxHp / 2) {
+      e.enraged = true; sound('corne', e); say('Maëlys sonne la relève : ses noyés remontent !');
+      ['noye', 'noye', 'pleureuse'].forEach((type, i) => { const a = i * 2.1, s = makeEnemy(type, e.x, e.y, e.level, Math.random); Object.assign(s, { minion: true, owner: e, awake: true, stun: 0.6 }); moveActor(world, s, Math.cos(a) * 58, Math.sin(a) * 58, s.radius); world.enemies.push(s); });
+    }
+    if (!sees || e.cooldown > 0) return;
+    e.cooldown = FAMILIES[e.type].rate * (e.enraged ? 0.8 : 1);
+    const move = e.attackIndex++ % 4, a = angleTo(e);
+    if (move === 0 || move === 2) { sound('menace', e); e.wind = 0.85; animate(e, 1.05); hazard(player.x, player.y, 80, 0.85, e.damage * 1.4); if (move === 2) for (const s of [-1, 1]) hazard(player.x + Math.cos(a + s * 1.57) * 105, player.y + Math.sin(a + s * 1.57) * 105, 55, 1.15, e.damage); }
+    else if (move === 1) { // trois lames d'eau avec un passage
+      sound('vague', e); e.wind = 1; animate(e, 1.1); const open = Math.floor(Math.random() * 5);
+      for (let r = 1; r <= 3; r++) for (let i = 0; i < 5; i++) if (i !== open) { const g = a + (i - 2) * 0.42; hazard(e.x + Math.cos(g) * r * 92, e.y + Math.sin(g) * r * 92, 40, 0.55 + r * 0.32, e.damage * 1.1); }
+    } else { sound('corne', e); animate(e, 1); e.beam = { angle: a + 1.1, spin: (Math.random() < 0.5 ? -1 : 1) * (e.enraged ? 1.15 : 0.95), left: 3.6, warn: 1, tick: 0, width: 0.17, length: 330 }; }
+  },
+  melee(e, d, sees, dt) {
+    if (d > 17 + e.radius) stepEnemy(e, dt);
+    if (d < 24 + e.radius && e.cooldown <= 0) { e.cooldown = 1.2; e.strike = 0.24; animate(e, 0.45); }
+  },
+  ranged(e, d, sees, dt) {
+    const f = FAMILIES[e.type];
+    if (!sees || d > f.range) stepEnemy(e, dt); else if (d < 95) stepEnemy(e, dt, true);
+    if (sees && d < f.range + 20 && e.cooldown <= 0) { e.cooldown = f.rate; animate(e, 0.5); shoot(e, angleTo(e)); }
+  },
+  heavy(e, d, sees, dt) {
+    if (d > 60) stepEnemy(e, dt);
+    else if (e.cooldown <= 0) { e.cooldown = FAMILIES[e.type].rate; e.wind = 0.85; animate(e, 1.1); sound('menace', e, { rate: 1.2 }); hazard(player.x, player.y, 52, 0.85, e.damage); }
+  },
+  summoner(e, d, sees, dt) {
+    const f = FAMILIES[e.type];
+    if (!sees || d > 240) stepEnemy(e, dt); else if (d < 140) stepEnemy(e, dt, true);
+    if (sees && e.cooldown <= 0 && world.enemies.filter(o => o.alive && o.owner === e).length < f.minions) {
+      e.cooldown = f.rate; e.wind = 0.5; animate(e, 0.7); summon(e, 1);
+    }
+  },
+  boss(e, d, sees, dt) {
+    if (d > 60) stepEnemy(e, dt);
+    if (!e.enraged && e.hp < e.maxHp / 2) { e.enraged = true; summon(e, 3); say('Orvain frappe l’enclume : les morts répondent !'); }
+    if (!sees || e.cooldown > 0) return;
+    e.cooldown = FAMILIES[e.type].rate * (e.enraged ? 0.75 : 1);
+    // À bout portant, il préfère balayer autour de lui.
+    sound('menace', e);
+    let move = e.attackIndex++ % 4; const a = angleTo(e);
+    if (d < 85 && move !== 3 && Math.random() < 0.5) { move = 3; e.attackIndex = 0; }
+    if (move === 0) { e.wind = 0.9; animate(e, 1.1); hazard(player.x, player.y, 78, 0.9, e.damage * 1.3); }
+    else if (move === 1) { e.wind = 0.5; animate(e, 0.6); for (let i = 0; i < 12; i++) shoot(e, a + i / 12 * Math.PI * 2, 150); }
+    else if (move === 2) { e.wind = 0.8; animate(e, 0.9); for (let i = 1; i <= 5; i++) hazard(e.x + Math.cos(a) * i * 64, e.y + Math.sin(a) * i * 64, 44, 0.5 + i * 0.15, e.damage * 1.1); }
+    else {
+      // Grand balayage : il faut s'éloigner, puis revenir frapper le four ouvert.
+      e.wind = 1 + FURNACE.time; e.open = 0; e.opening = 1; animate(e, 1.2);
+      hazard(e.x, e.y, 118, 1, e.damage * 2);
+    }
+  }
+};
+
+function updateDangers(dt) {
+  for (const s of world.shots) {
+    s.x += s.dx * dt; s.y += s.dy * dt; s.left -= dt;
+    if (!isFloor(world, s.x, s.y)) s.left = 0;
+    else if (Math.hypot(s.x - player.x, s.y - player.y) < 15) {
+      s.left = 0;
+      if (!player.dash) {
+        hurtPlayer(s.damage);
+        if (s.harpoon && !(player.dying > 0)) { const l = Math.hypot(s.from.x - player.x, s.from.y - player.y) || 1, pull = Math.min(150, Math.max(0, l - 40)); player.pull = { x: (s.from.x - player.x) / l * pull / 0.3, y: (s.from.y - player.y) / l * pull / 0.3, left: 0.3 }; target = null; play('chaine'); }
+      }
+    }
+  }
+  world.shots = world.shots.filter(s => s.left > 0);
+  for (const h of world.hazards) {
+    h.age += dt;
+    if (h.age >= h.delay && !h.done) { h.done = true; if (h.mark) continue; sound('fracas', h, { gain: h.radius / 90, rate: 1.25 - h.radius / 300 }); if (!player.dash && Math.hypot(h.x - player.x, h.y - player.y) < h.radius + 5) hurtPlayer(h.damage); }
+  }
+  world.hazards = world.hazards.filter(h => h.age < h.delay + 0.2);
+}
+
+function update(dt) {
+  for (const c of world.corpses) c.age += dt;
+  world.corpses = world.corpses.filter(c => c.age < 14);
+  if (player.dying > 0) {
+    player.dying -= dt; for (const e of world.effects) e.age += dt;
+    if (player.dying <= 0) { const go = afterDeath; afterDeath = null; go?.(); }
+    return;
+  }
+  updatePlayer(dt); updateVision(world, player); updateSkills(dt); updateEnemies(dt); updateDangers(dt);
+  for (const drop of world.loot) {
+    if (!drop.heard) { // annonce sonore des chutes, plus marquée pour les beaux objets
+      drop.heard = true; const q = drop.item?.quality;
+      if (q) sound(q === 'unique' ? 'unique' : q === 'rare' ? 'rare' : 'chuteObjet', q === 'unique' ? null : drop, { gap: 90 });
+    }
+    const d = Math.hypot(drop.x - player.x, drop.y - player.y);
+    if (drop.ignored) { if (d > 45) drop.ignored = false; }
+    else if (d < 22) pickup(drop);
+  }
+  world.loot = world.loot.filter(l => !l.taken);
+  for (const e of world.effects) e.age += dt;
+  world.effects = world.effects.filter(e => e.age < 0.9);
+  for (const p of world.places) if (p.opening > 0) p.opening -= dt;
+  updateEvent(dt);
+  spawnTimer += dt;
+  if (!world.camp && !world.grid && spawnTimer > 7) { spawnTimer = 0; if (!world.event && world.enemies.length < (world.region === 'cote' ? 15 : 11)) spawnEnemy(world, character.level, player); }
+  if (toast > 0 && (toast -= dt) <= 0) $('message').textContent = world.camp ? 'Touchez un habitant, le coffre ou la route.' : HINT;
+  if (travel) { const go = travel; travel = null; go(); }
+}
+
+function loop(time) {
+  const dt = Math.min(0.04, (time - last) / 1000 || 0.001); last = time;
+  if (world) {
+    if (!paused()) update(dt);
+    render(ctx, W, H, player, world, target, placeTarget, mapSpot());
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- Commandes ---------- */
+const stickEl = $('stick'), nub = $('nub');
+function setStick(e) {
+  const r = stickEl.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const m = Math.min(1, Math.hypot(dx, dy) / 38), a = Math.atan2(dy, dx);
+  stick.x = Math.cos(a) * m; stick.y = Math.sin(a) * m;
+  nub.style.transform = `translate(${stick.x * 38}px,${stick.y * 38}px)`;
+}
+function stopStick() { stick.active = false; stick.x = stick.y = 0; nub.style.transform = ''; }
+stickEl.addEventListener('pointerdown', e => { stick.active = true; stickEl.setPointerCapture(e.pointerId); setStick(e); });
+stickEl.addEventListener('pointermove', e => { if (stick.active) setStick(e); });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stickEl.addEventListener(type, stopStick);
+
+canvas.addEventListener('pointerdown', e => {
+  if (!world) return;
+  const near = (list, lift, max) => {
+    let best = null;
+    for (const o of list) {
+      const p = worldToScreen(o.x, o.y, W, H, player.x, player.y);
+      const d = Math.hypot(p.x - e.clientX, p.y - lift - e.clientY);
+      if (d < max) { max = d; best = o; }
+    }
+    return best;
+  };
+  const enemy = near(world.enemies.filter(o => o.alive && isVisible(world, o)), 18, 38);
+  if (enemy) { placeTarget = null; if (target !== enemy) queued = null; target = enemy; lootTarget = null; return; }
+  const drop = near(world.loot.filter(o => isSeen(world, o)), 6, 32);
+  if (drop) { lootTarget = drop; target = placeTarget = queued = null; return; }
+  const place = near(world.places.filter(o => !o.opened && isSeen(world, o)), 16, 46);
+  if (place) { placeTarget = place; target = lootTarget = queued = null; }
+});
+
+// « click » n'est pas émis de façon fiable si un autre doigt tient le joystick.
+for (const i of [0, 1, 2]) $('skill' + i).addEventListener('pointerdown', () => useSkill(i));
+$('potion').addEventListener('pointerdown', () => {
+  if (!world || paused() || player.dying > 0) return;
+  const max = derive(character).maxHp;
+  if (potionWait > 0) return;
+  if (!character.potions) return say('Aucune potion disponible.');
+  if (player.hp >= max) return say('Votre santé est au maximum.');
+  const gain = Math.round(45 * (1 + derive(character).potion / 100));
+  character.potions--; potionWait = POTION_DELAY; player.hp = Math.min(max, player.hp + gain); play('boire');
+  floatText(player.x, player.y, `+${gain}`, '#8fd07a'); persist(); updateHud();
+});
+$('sortBag').onclick = sortBag;
+// Réglages du son, aussi accessibles depuis le menu.
+const openSound = () => { unlock(); stopStick(); keys = {}; $('soundOverlay').classList.remove('hidden'); };
+$('soundBtn').onclick = $('menuSound').onclick = openSound;
+$('closeSound').onclick = () => $('soundOverlay').classList.add('hidden');
+$('soundOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) $('soundOverlay').classList.add('hidden'); });
+for (const kind of ['effets', 'musique']) {
+  const slider = $(`vol-${kind}`); slider.value = volume[kind] * 100;
+  slider.addEventListener('input', () => setVolume(kind, slider.value / 100));
+  slider.addEventListener('change', () => { if (kind === 'effets') play('objet'); });
+}
+document.addEventListener('click', e => { if (e.target.closest('button')) play('toucher'); });
+$('journalBtn').onclick = () => openJournal();
+for (const [button, overlay] of [['closeJournal', 'journalOverlay'], ['closeForge', 'forgeOverlay'], ['talkLater', 'talkOverlay'], ['closeTravel', 'travelOverlay']]) $(button).onclick = () => hide(overlay);
+for (const id of ['journalOverlay', 'forgeOverlay', 'travelOverlay']) $(id).addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide(id); });
+$('heroBtn').onclick = openHero;
+$('closeHero').onclick = closeHero;
+$('resetBuild').onclick = resetBuild;
+$('heroOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) closeHero(); });
+$('inventoryBtn').onclick = openInventory;
+$('closeInventory').onclick = closeInventory;
+$('inventoryOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) closeInventory(); });
+$('start').onclick = startGame;
+$('returnBtn').addEventListener('pointerdown', openBreach);
+$('closeTrade').onclick = closeTrade;
+$('tradeOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) closeTrade(); });
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (n >= 0 && !e.repeat) useSkill(n); });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { keys = {}; stopStick(); });
+
+updateSlots(); updateHud(); updateQuest(); requestAnimationFrame(loop);
+const look = appearance(character);
+$('start').disabled = true; $('start').textContent = 'Chargement…';
+loadAll(['camp', 'landes', 'decor', 'dalles', `heros${look.armor}`, ...(look.weapon ? [`arme${look.weapon}`] : []), ...(look.helm ? [`casque${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
+  $('start').disabled = false; $('start').textContent = 'Rejoindre le camp';
+  loadAll(['souffleur', 'gangue', 'sonneuse', ...(coastOpen() ? COAST_SHEETS : [])]);
+});
