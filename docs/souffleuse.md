@@ -1,6 +1,6 @@
 # La Souffleuse de verre — fiche
 
-Description, chagrin et colère validés. Jouable depuis la version 1.5 (`verre.js`, `skills.js`, `classes.js`). Restent ses sons et ses répliques. Noms et chiffres sont des propositions ; l'équilibrage se fera par combats simulés, comme pour le Barbare.
+Description, chagrin et colère validés. Jouable depuis la version 1.5 (`verre.js`, `skills.js`, `classes.js`). Ses sons et ses scènes sont là depuis la 1.7 (`isaure.js`). Noms et chiffres sont des propositions ; l'équilibrage se fera par combats simulés, comme pour le Barbare.
 
 ## L'idée
 
@@ -83,6 +83,16 @@ Branche Souffle (enchantement)
 
 - Elle commence au même camp, avec les mêmes quêtes et des répliques à elle.
 
+- Elle s'appelle Isaure, sauf si le joueur lui donne un autre nom.
+
+## Ses scènes (1.7)
+
+- Dialogues propres à chacune des dix quêtes, réactions au registre, mots d'Orvain et de Maëlys quand ils la reconnaissent.
+- Pourquoi le verre et le bronze se sont brisés ensemble : ils venaient du même four et de la même braise.
+- L'aveu d'Ilse, à la sixième quête : laisser parler la colère, ou s'asseoir près d'elle. La réponse est gardée et change ce qu'Ilse dit ensuite. Elle ne change pas encore la suite de l'histoire.
+- Dans la lanterne de Maëlys, un éclat de la lentille garde un reste du souffle d'Aube. Isaure propose le phare pour y suspendre la cloche.
+
 ## À trancher
 
-- Isaure est-elle le nom du personnage, ou le joueur choisit-il ?
+- Que devient ce souffle ? Peut-on rallumer le phare ?
+- Le choix fait à l'aveu doit-il peser sur la fin ?

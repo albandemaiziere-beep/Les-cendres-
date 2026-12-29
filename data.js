@@ -12,6 +12,7 @@ export function freshCharacter() {
   return {
     level: 1, xp: 0, gold: 0, potions: 2, class: 'barbare', name: '', easy: false, baseDamage: 18, baseHp: 100,
     inventory: Array(BAG_SIZE).fill(null),
+    choices: {}, // réponses données aux grands moments de l'histoire
     deeds: {}, // hauts faits, par événement de quête
     equipment: Object.fromEntries(SLOTS.map(slot => [slot, null])),
     stash: [], stock: null, bossKills: 0, found: [],

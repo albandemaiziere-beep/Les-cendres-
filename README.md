@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.6
+# Les Cendres — Version 1.7
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -33,6 +33,7 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `essai.js` : mode test, activable dans « Réglages » ; il utilise une copie du héros.
 - `classes.js` : liste des classes.
 - `conseil.js` : répartition conseillée des points, par classe.
+- `isaure.js` : dialogues d'Isaure.
 - `verre.js` : la Souffleuse de verre.
 - `visee.js` : choix de l'ennemi visé et zones touchées.
 - `skills.js` : attributs, compétences et leur équilibrage.
@@ -43,6 +44,11 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.7
+
+- Isaure a sa voix : dialogues propres, réactions au registre, aveu d'Ilse avec un choix, portraits en larmes et en colère.
+- Quatorze bruitages de verre et de souffle, calculés par le studio sonore.
 
 ## Nouveautés 1.6
 

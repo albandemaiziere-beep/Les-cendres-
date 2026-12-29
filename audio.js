@@ -3,8 +3,9 @@ const STORE = 'les-cendres-son-v1';
 export const volume = { effets: 0.8, musique: 0.5 };
 try { Object.assign(volume, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* réglages par défaut */ }
 
-const FIXED = new Set(['rare', 'unique', 'niveau', 'quete', 'corde', 'archet', 'choeur', 'enclume', 'fusion', 'fusionRate']);
+const FIXED = new Set(['felure', 'colere', 'apaisement', 'rare', 'unique', 'niveau', 'quete', 'corde', 'archet', 'choeur', 'enclume', 'fusion', 'fusionRate']);
 const LOUD = {
+  perle: 0.42, goutteVerre: 0.6, eventail: 0.55, eclat: 0.72, vitrifie: 0.34, felure: 0.95, bulle: 0.55, reflet: 0.5, larme: 0.3, colere: 1, apaisement: 0.55, vapeur: 0.8, blesseIsaure: 0.6, mortIsaure: 0.95,
   pasTerre: 0.26, pasPierre: 0.2, elan: 0.34, elanLourd: 0.45, toucher: 0.3, or: 0.45, vendre: 0.5, belement: 0.6, gargouillis: 0.42, pinces: 0.36, plainte: 0.42, corne: 1, mortGardienne: 1, fusion: 1, vague: 0.7, cliquetis: 0.3, ronflement: 0.35,
   grondement: 0.45, murmure: 0.4, sansMana: 0.45, blesse: 0.65, objet: 0.55, boire: 0.6, page: 0.6, critique: 0.85, fracas: 1, unique: 1, rugissement: 1, mortFondeur: 1
 };

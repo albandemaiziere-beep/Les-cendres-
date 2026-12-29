@@ -27,7 +27,7 @@ export function createGlass(g) {
     g.damageEnemy(e, h.amount, h.critical, '#c8f1ff', raw);
     return h;
   }
-  function vitrify(e) { if (!e.alive || e.vitrified > 0) return; e.glass = need(e); e.vitrified = e.boss ? 4 : GLASS.vitrified; g.sound('critique', e, { rate: 1.7, gain: 0.5 }); }
+  function vitrify(e) { if (!e.alive || e.vitrified > 0) return; e.glass = need(e); e.vitrified = e.boss ? 4 : GLASS.vitrified; g.sound('vitrifie', e, { gap: 120 }); }
   function addGlass(e, n = 1) {
     if (!e.alive || e.vitrified > 0) return;
     e.glass = (e.glass || 0) + n + (me.rage > 0 ? 1 : 0); e.glassTime = GLASS.keep;
@@ -35,7 +35,7 @@ export function createGlass(g) {
   }
   // L'ennemi vitrifié éclate et blesse ses voisins, qui reçoivent une couche.
   function shatter(e, bonus = 0) {
-    e.glass = 0; e.vitrified = 0; ring(e, GLASS.splashRadius, 0.35); g.sound('critique', e, { rate: 1.25 });
+    e.glass = 0; e.vitrified = 0; ring(e, GLASS.splashRadius, 0.35); g.sound('eclat', e);
     const around = near(e, GLASS.splashRadius).filter(o => o !== e);
     hit(e, GLASS.shatter + bonus);
     for (const o of around) { hit(o, GLASS.splash + bonus * 0.4); addGlass(o, 1); }
@@ -52,7 +52,7 @@ export function createGlass(g) {
     if (me.rage > 0 || !active()) return;
     me.grief = Math.min(100, me.grief + amount);
     if (me.grief < 100) return;
-    me.rage = GLASS.rage; me.tears = 0; ring(g.player, 130, 0.6); g.play('cercle', { rate: 1.5 }); g.say('Ses larmes s’embrasent : la colère !');
+    me.rage = GLASS.rage; me.tears = 0; ring(g.player, 130, 0.6); g.play('colere'); g.say('Ses larmes s’embrasent : la colère !');
     for (const e of near(g.player, 110)) { hit(e, 0.6); addGlass(e, 1); }
   }
   // Part d'un coup payée en mana. Renvoie ce qui touche vraiment la vie.
@@ -64,7 +64,7 @@ export function createGlass(g) {
       const taken = cost ? Math.min(want, g.player.mana / cost) : want;
       g.player.mana -= taken * cost; left -= taken;
       if (taken < want) { // plus de mana : la peau casse
-        me.skin = 6; ring(g.player, 85); g.play('critique', { rate: 0.8 });
+        me.skin = 6; ring(g.player, 85); g.play('eclat', { rate: 0.8 });
         for (const e of near(g.player, 80)) { hit(e, 0.8); addGlass(e, 1); }
       }
     }
@@ -75,7 +75,7 @@ export function createGlass(g) {
   /* ---------- Gestes ---------- */
   function bolt(from, dir, fields) { g.world.bolts.push({ x: from.x + dir.x * 14, y: from.y + dir.y * 14, dir, speed: 330, left: 0.9, layers: 1, power: 1, skill: false, ...fields }); }
   const toward = (from, e) => { const d = gap(from, e) || 1; return { x: (e.x - from.x) / d, y: (e.y - from.y) / d }; };
-  function pearl(e) { bolt(g.player, toward(g.player, e), { target: e, power: 0.5, hot: me.rage > 0 }); g.play('crachat', { rate: 1.5, gain: 0.5 }); }
+  function pearl(e) { bolt(g.player, toward(g.player, e), { target: e, power: 0.5, hot: me.rage > 0 }); g.play('perle'); }
   function drop(s, from, e, factor) {
     const split = derive(g.character).tripleDrop && e.vitrified > 0;
     bolt(from, toward(from, e), { target: e, power: s.power * factor, layers: 2, skill: true, burn: s.burn, big: true, speed: 300, left: 1.3 });
@@ -93,7 +93,7 @@ export function createGlass(g) {
     }
   }
   function crack(s, from, factor) {
-    ring(from, s.range, 0.55); g.play('cercle', { rate: 1.9, gain: 0.8 });
+    ring(from, s.range, 0.55); g.play('felure');
     const mists = g.world.mists; g.world.mists = [];
     for (const m of mists) ring(m, m.r * 1.3, 0.4);
     for (const e of near(from, s.range)) {
@@ -110,19 +110,19 @@ export function createGlass(g) {
     const p = g.player, copy = g.world.decoy;
     if (id === 'goutte') {
       const e = target(s.range); if (!e) return false;
-      p.dir = toward(p, e); g.swing(e); drop(s, p, e, 1); g.play('braise', { rate: 1.4 });
+      p.dir = toward(p, e); g.swing(e); drop(s, p, e, 1); g.play('goutteVerre');
       if (copy) later.push({ wait: 0.25, go: () => { const o = nearest(g.world, copy, s.range); if (o) drop(s, copy, o, GLASS.decoyPower); } });
     } else if (id === 'eventail') {
       const dir = aimAt(g.world, p, g.focus, s.range); p.dir = dir; g.swing();
-      if (evolved(g.character.skills.eventail)) { me.breath = { left: GLASS.breath, tick: 0 }; g.play('souffle', { rate: 0.7 }); g.say('Vapeur de verre !'); }
-      else { fan(s, p, dir, 1); g.play('onde', { rate: 1.6 }); }
+      if (evolved(g.character.skills.eventail)) { me.breath = { left: GLASS.breath, tick: 0 }; g.play('vapeur'); g.say('Vapeur de verre !'); }
+      else { fan(s, p, dir, 1); g.play('eventail'); }
       if (copy) later.push({ wait: 0.25, go: () => fan(s, copy, aimAt(g.world, { ...copy, dir }, null, s.range), GLASS.decoyPower) });
     } else if (id === 'felure') {
       g.swing(); crack(s, p, 1);
       if (copy && derive(g.character).longMirror) later.push({ wait: 0.45, go: () => crack(s, copy, GLASS.decoyPower) });
     } else if (id === 'bulle') {
       const e = target(s.range); if (!e) return false;
-      p.dir = toward(p, e); g.swing(e); g.play('souffle', { rate: 1.6 });
+      p.dir = toward(p, e); g.swing(e); g.play('bulle');
       const more = derive(g.character).twinBubble ? near(e, 170).filter(o => o !== e && !(o.bubble > 0)).slice(0, 1) : [];
       for (const o of [e, ...more]) {
         if (o.boss) { o.chill = s.hold; addGlass(o, 2); continue; }
@@ -131,13 +131,13 @@ export function createGlass(g) {
     } else if (id === 'reflet') {
       const d = derive(g.character), time = s.hold + (d.longMirror ? 3 : 0);
       g.world.decoy = { x: p.x, y: p.y, dir: { ...p.dir }, hp: d.maxHp * s.hold / 8, left: time, life: time, look: p.look, flash: 0, radius: 9 };
-      ring(p, 45); g.play('souffle', { rate: 1.9 });
+      ring(p, 45); g.play('reflet');
     }
     return true;
   }
   const target = range => g.focus?.alive && gap(g.focus, g.player) < range + g.focus.radius && isVisible(g.world, g.focus) ? g.focus : nearest(g.world, g.player, range);
   function breakDecoy() {
-    const c = g.world.decoy; g.world.decoy = null; ring(c, 80); g.sound('critique', c, { rate: 1.1 });
+    const c = g.world.decoy; g.world.decoy = null; ring(c, 80); g.sound('eclat', c, { rate: 0.92 });
     for (const e of near(c, 78)) { hit(e, 0.9); addGlass(e, 2); }
   }
 
@@ -150,13 +150,13 @@ export function createGlass(g) {
     for (const l of later) if ((l.wait -= dt) <= 0 && w.decoy) l.go();
     later = later.filter(l => l.wait > 0);
 
-    if (me.rage > 0) { if ((me.rage -= dt) <= 0) { me.rage = 0; me.grief = 0; g.say('Le silence retombe.'); } }
+    if (me.rage > 0) { if ((me.rage -= dt) <= 0) { me.rage = 0; me.grief = 0; g.play('apaisement'); g.say('Le silence retombe.'); } }
     else if (!w.enemies.some(e => e.awake && e.alive && gap(e, p) < 320)) me.grief = Math.max(0, me.grief - GLASS.griefFade * dt);
 
     // Larmes : dès la moitié de la jauge, elles tombent et coupent.
     if ((me.grief >= 50 || me.rage > 0) && !w.camp && (me.tears -= dt) <= 0) {
       me.tears = me.rage > 0 ? 0.28 : 0.6; const a = Math.random() * 6.3;
-      w.tears.push({ x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, left: 4, hot: me.rage > 0 }); if (w.tears.length > 22) w.tears.shift();
+      w.tears.push({ x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, left: 4, hot: me.rage > 0 }); if (w.tears.length > 22) w.tears.shift(); if (Math.random() < 0.5) g.play('larme', { gain: 0.35 });
     }
     if (derive(g.character).glassTrail && p.moving && !w.tears.some(t => t.trail && gap(t, p) < 24)) w.tears.push({ x: p.x, y: p.y, left: 3, trail: true });
     for (const t of w.tears) {
