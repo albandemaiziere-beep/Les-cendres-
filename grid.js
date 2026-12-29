@@ -56,18 +56,21 @@ export function updateVision(w, player, force = false) {
     if (x < 0 || y < 0 || x >= n || y >= n) continue;
     const c = y * n + x;
     if (!w.grid[c]) w.visible[c] = 1;
-    if (w.visible[c]) w.seen[c] = 1;
+    if (w.visible[c] && !w.seen[c]) { w.seen[c] = 1; w.seenCount = (w.seenCount || 0) + 1; }
   }
   w.flow = distances(w.grid, n, here);
 }
 
 export function distances(grid, n, start) {
-  const out = new Int16Array(n * n).fill(-1), queue = [start]; out[start] = 0;
-  for (let q = 0; q < queue.length; q++) {
-    const c = queue[q], i = c % n;
-    for (const [d, ok] of [[-1, i > 0], [1, i < n - 1], [-n, c >= n], [n, c < n * n - n]]) {
-      if (ok && grid[c + d] && out[c + d] < 0) { out[c + d] = out[c] + 1; queue.push(c + d); }
-    }
+  const total = n * n, out = new Int16Array(total).fill(-1), queue = new Int32Array(total);
+  let end = 1; queue[0] = start; out[start] = 0;
+  const visit = (c, step) => { if (grid[c] && out[c] < 0) { out[c] = step; queue[end++] = c; } };
+  for (let q = 0; q < end; q++) {
+    const c = queue[q], i = c % n, step = out[c] + 1;
+    if (i > 0) visit(c - 1, step);
+    if (i < n - 1) visit(c + 1, step);
+    if (c >= n) visit(c - n, step);
+    if (c < total - n) visit(c + n, step);
   }
   return out;
 }

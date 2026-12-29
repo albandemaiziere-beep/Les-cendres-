@@ -75,7 +75,7 @@ export const QUESTS = [
     reward: { gold: 350, tears: 5, potions: 3 }
   },
   {
-    id: 'bouee', giver: 'tibalt', title: 'La bouée-cloche', goal: 'Appel de la bouée survécu', need: 1, event: 'buoy',
+    id: 'bouee', giver: 'tibalt', title: 'La bouée-cloche', goal: 'Sonnez la bouée, battez 3 vagues', need: 1, event: 'buoy',
     offer: ['Sur la grève, il y a une vieille bouée avec une cloche dessus. C’est moi qui l’ai moulée. Mon seul travail qui flotte.',
       'Si tu la sonnes, la mer répond. Trois vagues, et pas d’eau. Mais elle rend toujours quelque chose à qui tient bon.',
       'Personne ne t’y oblige. C’est juste que j’aimerais savoir si elle sonne encore juste.'],

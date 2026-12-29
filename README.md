@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.2
+# Les Cendres — Version 1.3
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -41,6 +41,16 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.3
+
+- Donjons plus fluides : lumière de la torche sans découpage, plan gardé en mémoire, vision et chemins plus légers.
+- Qualité « Auto » : un palier intermédiaire (image un peu moins fine, éclairage complet) avant les graphismes légers.
+- Bouée-cloche : son principe est écrit à côté d'elle, et le compte des vagues et des ennemis reste affiché.
+
+## Principe des classes
+
+Chaque classe a ses compétences dominantes : on ne cherche pas à égaliser toutes les branches.
 
 ## Nouveautés 1.2
 
