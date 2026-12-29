@@ -1,4 +1,5 @@
 // Catalogue des objets. L'ordre des listes correspond aux icônes de spr-icones.webp.
+import { CLASSES } from './classes.js';
 // min : niveau d'apparition · look : planche d'arme, d'armure ou de casque portée par le héros.
 export const BASES = [
   { name: 'Hache ébréchée', type: 'weapon', look: 1, min: 1, damage: 4 },
@@ -60,7 +61,7 @@ export const ESSENTIALS = [
   { name: 'Alliance des Trois Mains', type: 'ring', min: 1, class: 'barbare', damage: 6, skill: 12, twinCircle: 1 },
   { name: 'Souffle d’Orvain', type: 'amulet', min: 1, class: 'barbare', mana: 30, manaRegen: 1.5, breathFree: 1 }
 ];
-export const CLASS_LABELS = { barbare: 'Barbare' };
+export const CLASS_LABELS = Object.fromEntries(Object.entries(CLASSES).map(([id, c]) => [id, c.label]));
 
 // Propriétés aléatoires : clé, suffixe, valeur selon le niveau, emplacements possibles.
 const ALL = null, HAND = ['weapon', 'ring', 'amulet'], WORN = ['armor', 'helm', 'boots', 'ring', 'amulet'];

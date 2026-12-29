@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.3
+# Les Cendres — Version 1.4
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -17,7 +17,7 @@ Ouvrir `index.html` depuis un serveur HTTPS pour un test fiable dans Safari sur 
 - Potion rouge : restaure jusqu'à 45 points de vie.
 
 ## Sauvegarde de type Diablo II
-Le personnage persiste entre les expéditions : niveau, expérience, or, potions, inventaire et équipement. Une nouvelle expédition recrée la zone et les ennemis. Le prototype ne sauvegarde pas encore la position dans le monde, les quêtes ou les waypoints.
+Le personnage persiste entre les expéditions : niveau, expérience, or, potions, inventaire et équipement. Une nouvelle expédition recrée la zone et les ennemis. Les quêtes, le coffre du camp et les points sont gardés ; la position dans le monde ne l'est pas. Chaque héros a sa propre sauvegarde, coffre compris.
 
 La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 vers le nouveau format.
 
@@ -31,6 +31,7 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `audio.js`, `sons.mp3`, `sons.json` : bruitages, ambiances et musique générative.
 - `outils/` : sources des figurines (`s.c`) et des sons (`sons.py`), inutiles pour jouer.
 - `essai.js` : mode test, activable dans « Réglages » ; il utilise une copie du héros.
+- `classes.js` : liste des classes.
 - `conseil.js` : répartition conseillée des points, par classe.
 - `visee.js` : choix de l'ennemi visé et zones touchées.
 - `skills.js` : attributs, compétences et leur équilibrage.
@@ -41,6 +42,12 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.4
+
+- Jusqu'à six héros, chacun avec sa sauvegarde : choix, création, nom et suppression depuis l'accueil ou les réglages.
+- La partie d'avant la 1.4 reste à sa place et devient le premier héros.
+- Le mode test copie le héros choisi.
 
 ## Nouveautés 1.3
 

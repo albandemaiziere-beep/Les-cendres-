@@ -4,7 +4,8 @@ import { PEOPLE, QUESTS, PAGES, TALK } from './story.js';
 import { MAX_TEMPER, TEMPER_COST, IMPRINT_COST, UNLOCK, meltValue, recastCost, temperGain, temper, recast, imprint, FUSION, fusionOdds, fuse } from './forge.js';
 import { unlock, play, setTheme, setVolume, volume } from './audio.js';
 import { SKILLS, ATTRIBUTES, MAX_RANK, POINTS_PER_LEVEL, skillAt, lockReason, learn, freshBuild } from './skills.js';
-import { loadCharacter, saveCharacter, isTesting, setTesting, copyRealCharacter } from './persistence.js';
+import { loadCharacter, saveCharacter, isTesting, setTesting, copyRealCharacter, heroes, selectHero, createHero, deleteHero, MAX_HEROES } from './persistence.js';
+import { CLASSES, classOf } from './classes.js';
 import { cheats, sections } from './essai.js';
 import { adviseBuild } from './conseil.js';
 import { load, loadAll } from './sprites.js';
@@ -74,7 +75,7 @@ const shown = new Map();
 function put(key, value, write) { if (shown.get(key) !== value) { shown.set(key, value); write(value); } }
 
 const persist = () => saveCharacter(character);
-const paused = () => ['inventoryOverlay', 'heroOverlay', 'tradeOverlay', 'soundOverlay', 'talkOverlay', 'journalOverlay', 'forgeOverlay', 'travelOverlay', 'testOverlay'].some(id => !$(id).classList.contains('hidden'));
+const paused = () => ['inventoryOverlay', 'heroOverlay', 'tradeOverlay', 'soundOverlay', 'talkOverlay', 'journalOverlay', 'forgeOverlay', 'travelOverlay', 'testOverlay', 'rosterOverlay'].some(id => !$(id).classList.contains('hidden'));
 function say(text) { shown.delete('message'); $('message').textContent = text; toast = 2.7; }
 // Joue un son à l'endroit où il se produit, par rapport au héros.
 function sound(name, o = null, options = {}) {
@@ -213,7 +214,7 @@ const testApi = {
   }
 };
 function renderTest(note = '') {
-  const box = $('testBody'); box.replaceChildren(); $('testNote').textContent = note || 'Copie de votre Barbare : rien ici ne touche à votre vraie partie.';
+  const box = $('testBody'); box.replaceChildren(); $('testNote').textContent = note || 'Copie de votre héros : rien ici ne touche à votre vraie partie.';
   for (const [title, buttons] of sections(testApi)) {
     const head = document.createElement('div'), row = document.createElement('div'); head.className = 'section-label'; head.textContent = title; row.className = 'tools';
     for (const b of buttons) {
@@ -235,6 +236,38 @@ function switchCharacter() { // recharge le bon personnage, puis revient au camp
   syncMode();
   updateSlots(); if (world) startGame(); else updateHud();
   updateQuest();
+}
+
+/* ---------- Choix du héros ---------- */
+let newClass = 'barbare', deleting = null;
+function openRoster() { if (world) persist(); hide('soundOverlay'); stopStick(); keys = {}; deleting = null; $('newName').value = ''; renderRoster(); show('rosterOverlay'); }
+function playHero() { hide('rosterOverlay'); switchCharacter(); if (!world) startGame(); }
+function renderRoster(note = '') {
+  const list = heroes(), box = $('rosterList'); box.replaceChildren(); $('rosterNote').textContent = note;
+  const el = (tag, text, cls = '') => { const n = document.createElement(tag); n.textContent = text; n.className = cls; return n; };
+  for (const h of list) {
+    const row = el('div', '', 'hero-row' + (h.active ? ' on' : '')), text = el('div', ''), label = CLASSES[h.class]?.label || CLASSES.barbare.label;
+    text.append(el('strong', h.name || label), el('div', `${h.name ? `${label} · ` : ''}Niveau ${h.level} · ${h.gold} or · ${h.quest} quête${h.quest > 1 ? 's' : ''} sur ${QUESTS.length}`, 'sub'));
+    const play = el('button', 'Jouer', 'ui-btn'); play.onclick = () => { selectHero(h.id); playHero(); };
+    row.append(text, play);
+    if (list.length > 1) { // deux appuis pour supprimer
+      const sure = deleting === h.id, del = el('button', sure ? 'Supprimer pour toujours' : 'Supprimer', 'ui-btn' + (sure ? ' danger' : ''));
+      del.onclick = () => {
+        if (!sure) { deleting = h.id; renderRoster(`${h.name || label}, niveau ${h.level} : appuyez encore pour supprimer ce héros et tout ce qu’il porte.`); return; }
+        deleting = null; const current = h.active, done = deleteHero(h.id);
+        if (done && current) { setTesting(false); switchCharacter(); }
+        renderRoster(done ? 'Héros supprimé.' : 'Suppression impossible.');
+      };
+      row.append(del);
+    }
+    box.append(row);
+  }
+  const full = list.length >= MAX_HEROES, picks = $('classList'); picks.replaceChildren();
+  for (const [id, c] of Object.entries(CLASSES)) {
+    const b = el('button', '', 'ui-btn class-pick' + (id === newClass ? ' on' : '')); b.append(el('strong', c.label), el('div', c.text, 'sub'));
+    b.disabled = !c.ready; b.onclick = () => { newClass = id; deleting = null; renderRoster(); }; picks.append(b);
+  }
+  $('createHero').disabled = $('newName').disabled = full; $('createHero').textContent = full ? `${MAX_HEROES} héros au maximum` : 'Créer et jouer';
 }
 
 /* ---------- La bouée-cloche : trois vagues, puis un coffre ---------- */
@@ -488,10 +521,11 @@ function renderTrade(note = '') {
 }
 
 /* ---------- Interface ---------- */
+const heroName = () => character.name || classOf(character).label;
 function updateHud() {
   if (player) player.look = appearance(character);
   const d = derive(character), hp = player ? player.hp : d.maxHp;
-  $('stats').textContent = `Barbare · Niveau ${character.level}`;
+  $('stats').textContent = `${heroName()} · Niveau ${character.level}`;
   $('gold').textContent = `Or : ${character.gold}`;
   $('potionCount').textContent = character.potions;
   $('hpbar').style.width = Math.max(0, Math.min(100, hp / d.maxHp * 100)) + '%';
@@ -500,7 +534,7 @@ function updateHud() {
   const points = character.skillPoints + character.attributePoints;
   $('heroBadge').textContent = points; $('heroBadge').classList.toggle('hidden', !points);
   $('xpbar').style.width = character.xp / xpToNext(character.level) * 100 + '%';
-  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}${character.easy ? 'Facile · ' : ''}Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;
+  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}${character.easy ? 'Facile · ' : ''}${heroName()} · Niveau ${character.level} · ${character.gold} pièces d'or`;
 }
 
 function updateMana(d = derive(character)) {
@@ -641,7 +675,7 @@ function renderHero() {
   }, old === id));
 }
 function refreshHero() { persist(); updateHud(); renderHero(); }
-function openHero() { if (!world) return; $('buildNote').textContent = ''; $('bestBuild').classList.toggle('hidden', !(character.easy || isTesting())); renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
+function openHero() { if (!world) return; $('heroTitle').textContent = character.name ? `${character.name}, ${classOf(character).label}` : classOf(character).title; $('buildNote').textContent = ''; $('bestBuild').classList.toggle('hidden', !(character.easy || isTesting())); renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
 function closeHero() { $('heroOverlay').classList.add('hidden'); }
 // Mode facile (et mode test) : le jeu place tous les points au mieux pour la classe et l'équipement.
 function placeBest() {
@@ -1287,7 +1321,14 @@ $('testBtn').onclick = openTest;
 $('closeTest').onclick = () => hide('testOverlay');
 $('testOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide('testOverlay'); });
 $('testToggle').onclick = () => { persist(); setTesting(!isTesting()); hide('soundOverlay'); switchCharacter(); if (world) say(isTesting() ? 'Mode test : ouvrez le bouton Test.' : 'Votre vraie partie est de retour.'); };
-$('testCopy').onclick = () => { copyRealCharacter(); hide('testOverlay'); switchCharacter(); say('Copie de votre Barbare remise à neuf.'); };
+$('menuHeroes').onclick = $('changeHero').onclick = openRoster;
+$('closeRoster').onclick = () => hide('rosterOverlay');
+$('createHero').onclick = () => {
+  const name = $('newName').value.replace(/\s+/g, ' ').trim().slice(0, 16);
+  $('newName').blur();
+  if (createHero({ name, class: newClass })) playHero(); else renderRoster('Création impossible : le navigateur refuse d’enregistrer.');
+};
+$('testCopy').onclick = () => { copyRealCharacter(); hide('testOverlay'); switchCharacter(); say('Copie de votre héros remise à neuf.'); };
 $('testBtn').classList.toggle('hidden', !isTesting()); syncMode();
 // Depuis l'accueil : entre directement en mode test et ouvre le panneau, ou en sort.
 $('menuTest').onclick = () => { const on = !isTesting(); setTesting(on); switchCharacter(); if (on) { startGame(); openTest(); } };
@@ -1307,14 +1348,14 @@ $('start').onclick = startGame;
 $('returnBtn').addEventListener('pointerdown', openBreach);
 $('closeTrade').onclick = closeTrade;
 $('tradeOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) closeTrade(); });
-addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (n >= 0 && !e.repeat) useSkill(n); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.key.toLowerCase()] = true; const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (n >= 0 && !e.repeat) useSkill(n); });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { keys = {}; held = null; stopStick(); });
 
 updateSlots(); updateHud(); updateQuest(); requestAnimationFrame(loop);
 const look = appearance(character);
-$('start').disabled = $('menuTest').disabled = true; $('start').textContent = 'Chargement…';
+$('start').disabled = $('menuTest').disabled = $('menuHeroes').disabled = true; $('start').textContent = 'Chargement…';
 loadAll(['camp', 'landes', 'decor', 'dalles', 'taches', `heros${look.armor}`, ...(look.weapon ? [`arme${look.weapon}`] : []), ...(look.helm ? [`casque${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
-  $('start').disabled = $('menuTest').disabled = false; $('start').textContent = 'Rejoindre le camp';
+  $('start').disabled = $('menuTest').disabled = $('menuHeroes').disabled = false; $('start').textContent = 'Rejoindre le camp';
   loadAll(['souffleur', 'gangue', 'sonneuse', ...(coastOpen() ? COAST_SHEETS : [])]);
 });
