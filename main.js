@@ -6,9 +6,11 @@ import { unlock, play, setTheme, setVolume, volume } from './audio.js';
 import { SKILLS, ATTRIBUTES, MAX_RANK, POINTS_PER_LEVEL, skillAt, lockReason, learn, freshBuild } from './skills.js';
 import { loadCharacter, saveCharacter, isTesting, setTesting, copyRealCharacter } from './persistence.js';
 import { cheats, sections } from './essai.js';
+import { adviseBuild } from './conseil.js';
 import { load, loadAll } from './sprites.js';
 import { FAMILIES, FURNACE, TRAITS, makeEnemy } from './monsters.js';
 import { createDungeon } from './dungeon.js';
+import { DASH, LINE, aimAt, nearest, pickFocus, zoneOf } from './visee.js';
 import { isFloor, isVisible, isSeen, updateVision, pathDirection } from './grid.js';
 import { createWorld, createCoast, dropLoot, openChest, spawnEnemy, moveActor, separate, steer } from './world.js';
 import { createCamp, rollStock, buyPrice, sellPrice, POTION_PRICE, DEATH_GOLD_LOSS, BAG_STEP, BAG_PRICES, ARRIVAL, CAMP_BREACH, CRUCIBLE } from './camp.js';
@@ -19,6 +21,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const HINT = 'Touchez un ennemi pour l’attaquer.';
 const REACH = 42;
+const EASY_DAMAGE = 0.7; // mode facile : les ennemis frappent 30 % moins fort
 const STRIDE = 98; // distance parcourue en deux foulées
 const POTION_DELAY = 6;
 
@@ -28,6 +31,7 @@ let world = null, player = null, target = null, lootTarget = null;
 let keys = {}, last = 0, attackTimer = 0, spawnTimer = 0, toast = 0, selected = null;
 let camp = null, field = null, expedition = [], placeTarget = null, travel = null, afterDeath = null, trade = null;
 let potionWait = 0;
+let chosen = null, focus = null, armed = 0, held = null, zoneTimer = 0; // visée : voir visee.js
 let queued = null, chosenSkill = 'braise', cooldowns = {};
 const stick = { x: 0, y: 0, active: false };
 
@@ -45,7 +49,7 @@ function watchSpeed(ms) {
   if (graphics !== 'auto' || !quality || ms > 250) return;
   frameSum += ms; if (++frames < 90) return;
   slow = frameSum / frames > 27 ? slow + 1 : 0; frames = frameSum = 0;
-  if (slow >= 2) { quality = 0; resize(); say('Graphismes allégés pour rester fluide. Réglable avec le bouton du son.'); }
+  if (slow >= 2) { quality = 0; resize(); say('Graphismes allégés pour rester fluide. À changer dans les réglages.'); }
 }
 
 function resize() {
@@ -86,7 +90,7 @@ function startGame() {
 function enter(next, x, y) {
   world = next; world.corpses ||= []; decorate(world);
   Object.assign(player, { x, y, dash: null, pull: null, slow: 0, echo: 0 }); world.fires = [];
-  target = lootTarget = placeTarget = queued = null; attackTimer = spawnTimer = 0;
+  target = lootTarget = placeTarget = queued = chosen = focus = held = null; attackTimer = spawnTimer = 0;
   world.waves = []; world.rings = []; world.shots = []; world.hazards = []; world.effects = [];
   $('zone').textContent = world.name;
   $('returnBtn').classList.toggle('hidden', !!world.camp);
@@ -210,10 +214,14 @@ function renderTest(note = '') {
   }
 }
 function openTest() { if (!world) return; stopStick(); keys = {}; renderTest(); show('testOverlay'); }
+function syncMode() {
+  for (const b of document.querySelectorAll('[data-easy]')) b.classList.toggle('on', (b.dataset.easy === '1') === !!character.easy);
+  $('testToggle').textContent = $('menuTest').textContent = isTesting() ? 'Quitter le mode test' : 'Mode test'; $('testToggle').classList.toggle('on', isTesting());
+}
 function switchCharacter() { // recharge le bon personnage, puis revient au camp
   character = loadCharacter(); chosenSkill = 'braise'; selected = null;
   $('testBtn').classList.toggle('hidden', !isTesting()); $('speed').classList.add('hidden');
-  $('testToggle').textContent = isTesting() ? 'Quitter le mode test' : 'Activer le mode test'; $('testToggle').classList.toggle('on', isTesting());
+  syncMode();
   updateSlots(); if (world) startGame(); else updateHud();
   updateQuest();
 }
@@ -479,7 +487,7 @@ function updateHud() {
   const points = character.skillPoints + character.attributePoints;
   $('heroBadge').textContent = points; $('heroBadge').classList.toggle('hidden', !points);
   $('xpbar').style.width = character.xp / xpToNext(character.level) * 100 + '%';
-  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;
+  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}${character.easy ? 'Facile · ' : ''}Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;
 }
 
 function updateMana(d = derive(character)) {
@@ -488,7 +496,7 @@ function updateMana(d = derive(character)) {
   $('manatext').textContent = `${Math.floor(mana)} / ${d.maxMana}`;
   character.slots.forEach((id, i) => {
     const button = $('skill' + i), s = id && SKILLS[id];
-    button.classList.toggle('off', !s || mana < s.cost);
+    button.classList.toggle('off', !s || (mana < s.cost && !(player?.free > 0)));
     button.style.setProperty('--cd', s ? Math.max(0, cooldowns[id] || 0) / s.cooldown : 0);
   });
 }
@@ -620,8 +628,16 @@ function renderHero() {
   }, old === id));
 }
 function refreshHero() { persist(); updateHud(); renderHero(); }
-function openHero() { if (!world) return; renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
+function openHero() { if (!world) return; $('buildNote').textContent = ''; $('bestBuild').classList.toggle('hidden', !(character.easy || isTesting())); renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
 function closeHero() { $('heroOverlay').classList.add('hidden'); }
+// Mode facile (et mode test) : le jeu place tous les points au mieux pour la classe et l'équipement.
+function placeBest() {
+  Object.assign(character, adviseBuild(character));
+  const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
+  const first = Object.keys(character.skills)[0]; if (first) chosenSkill = first;
+  updateSlots(); refreshHero(); play('objet');
+  $('buildNote').textContent = 'Points répartis selon votre niveau et votre équipement.';
+}
 function resetBuild() {
   Object.assign(character, freshBuild(character.level));
   const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
@@ -702,7 +718,8 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6') {
   if (enemy.hp > 0) return;
   enemy.alive = false;
   world.corpses.push({ type: enemy.type, x: enemy.x, y: enemy.y, dir: enemy.dir, champion: enemy.champion, legend: enemy.legend, scale: enemy.scale, age: 0 });
-  if (target === enemy) { target = null; queued = null; }
+  if (target === enemy) target = null;
+  if (chosen === enemy) chosen = null;
   sound(DEATH_SOUND[enemy.type], enemy);
   dropLoot(world, enemy, character.level, perks, !character.found.includes('Bandeau d’Orvain'));
   if (perks.killHeal) player.hp = Math.min(perks.maxHp, player.hp + perks.killHeal);
@@ -739,6 +756,7 @@ function ignite(enemy, power) { enemy.burn = 3; enemy.burnDamage = Math.max(1, M
 function startSwing(at) {
   player.swingTime = 0.34 / (1 + derive(character).haste / 200); player.swing = player.swingTime; play(player.look.weapon === 2 ? 'elanLourd' : 'elan');
   if (at) { const dx = at.x - player.x, dy = at.y - player.y, d = Math.hypot(dx, dy) || 1; player.dir = { x: dx / d, y: dy / d }; }
+  player.facing = at ? player.dir : null;
 }
 
 function attack(enemy) {
@@ -765,23 +783,6 @@ function pay(id) {
   if (!(player.free > 0)) player.mana -= SKILLS[id].cost; cooldowns[id] = SKILLS[id].cooldown * (id === 'ruee' ? 1 - derive(character).dashHaste / 100 : 1); return true;
 }
 
-function nearestEnemy(range) {
-  let best = null;
-  for (const e of world.enemies) if (e.alive && isVisible(world, e)) {
-    const d = Math.hypot(e.x - player.x, e.y - player.y);
-    if (d < range) { range = d; best = e; }
-  }
-  return best;
-}
-
-// Vise la cible choisie, sinon l'ennemi le plus proche, sinon droit devant.
-function aim(range) {
-  const e = target?.alive ? target : nearestEnemy(range);
-  if (!e) return player.dir;
-  const dx = e.x - player.x, dy = e.y - player.y, d = Math.hypot(dx, dy) || 1;
-  return { x: dx / d, y: dy / d };
-}
-
 function castCircle(s, factor = 1) {
   play('cercle', { rate: factor < 1 ? 1.2 : 1 });
   world.rings.push({ x: player.x, y: player.y, radius: s.radius, age: 0, life: 0.45 });
@@ -802,14 +803,16 @@ function useSkill(slot) {
   const s = skillAt(id, character.skills[id]);
 
   if (id === 'braise') {
-    const e = target?.alive ? target : nearestEnemy(190);
+    if (queued === 'braise') { queued = null; return; } // second appui : on désarme
+    const [e] = zoneOf(id, s, world, player, focus).hits;
     if (!e) return say('Aucun ennemi à portée.');
-    target = e; lootTarget = null; queued = 'braise';
+    queued = 'braise'; armed = 6; lootTarget = placeTarget = null;
+    if (!steering()) target = e;
     return;
   }
   pay(id);
   if (id === 'onde') {
-    const dir = aim(s.range); player.dir = dir; startSwing();
+    const dir = aimAt(world, player, focus, s.range); player.dir = dir; startSwing();
     play('onde');
     for (const a of derive(character).twinWave ? [0, 0.4, -0.4] : [0]) {
       const turned = { x: dir.x * Math.cos(a) - dir.y * Math.sin(a), y: dir.x * Math.sin(a) + dir.y * Math.cos(a) };
@@ -820,10 +823,28 @@ function useSkill(slot) {
   } else if (id === 'souffle') {
     play('souffle'); player.heal = 5; if (derive(character).breathFree) { player.free = 5; say('Le souffle porte vos gestes : compétences gratuites.'); } player.healRate = derive(character).maxHp * s.heal / 5;
   } else if (id === 'ruee') {
-    play('ruee'); player.dash = { dir: aim(220), left: 0.28, power: s.power, stun: s.stun, hit: new Set() };
-    target = lootTarget = queued = null;
+    play('ruee'); player.dash = { dir: aimAt(world, player, focus, s.range), left: DASH.time, power: s.power, stun: s.stun, hit: new Set() };
+    target = lootTarget = null;
   }
   updateHud();
+}
+
+// Désigne l'ennemi visé et dit aux boutons s'ils toucheraient quelqu'un maintenant.
+const twinned = id => id === 'onde' && derive(character).twinWave;
+function updateAim(dt) {
+  focus = pickFocus(world, player, chosen, focus);
+  if (queued && (armed -= dt) <= 0) queued = null;
+  if (held && (paused() || player.dying > 0)) held = null;
+  if (held) held.time += dt;
+  const id = held?.time > 0.12 && character.slots[held.slot];
+  world.preview = id ? zoneOf(id, skillAt(id, character.skills[id]), world, player, focus, twinned(id)) : null;
+  if ((zoneTimer -= dt) > 0) return;
+  zoneTimer = 0.1;
+  character.slots.forEach((id, i) => {
+    const button = $('skill' + i), s = id && skillAt(id, character.skills[id]);
+    const useful = s && (id === 'souffle' ? player.hp < derive(character).maxHp || derive(character).breathFree : zoneOf(id, s, world, player, focus, twinned(id)).hits.size > 0);
+    button.classList.toggle('ready', !!useful); button.classList.toggle('armed', !!id && queued === id);
+  });
 }
 
 function updateSkills(dt) {
@@ -840,7 +861,7 @@ function updateSkills(dt) {
     const step = Math.min(w.left, 340 * dt);
     w.x += w.dir.x * step; w.y += w.dir.y * step; w.left -= step;
     if (!isFloor(world, w.x, w.y)) { w.left = 0; continue; }
-    for (const e of world.enemies) if (e.alive && !w.hit.has(e) && Math.hypot(e.x - w.x, e.y - w.y) < 24 + e.radius) {
+    for (const e of world.enemies) if (e.alive && !w.hit.has(e) && Math.hypot(e.x - w.x, e.y - w.y) < LINE + e.radius) {
       w.hit.add(e); const h = roll(w.power, true); damageEnemy(e, h.amount, h.critical);
     }
   }
@@ -853,8 +874,8 @@ function updateSkills(dt) {
 function updateDash(dt) {
   const { dash } = player, lastFire = world.fires[world.fires.length - 1];
   if (derive(character).dashFire && !(lastFire && Math.hypot(lastFire.x - player.x, lastFire.y - player.y) < 26)) world.fires.push({ x: player.x, y: player.y, left: 3 });
-  moveActor(world, player, dash.dir.x * 560 * dt, dash.dir.y * 560 * dt, 9);
-  for (const e of world.enemies) if (e.alive && !dash.hit.has(e) && Math.hypot(e.x - player.x, e.y - player.y) < 24 + e.radius) {
+  moveActor(world, player, dash.dir.x * DASH.speed * dt, dash.dir.y * DASH.speed * dt, 9);
+  for (const e of world.enemies) if (e.alive && !dash.hit.has(e) && Math.hypot(e.x - player.x, e.y - player.y) < LINE + e.radius) {
     dash.hit.add(e); e.stun = dash.stun * (e.boss ? 0.25 : 1); const h = roll(dash.power, true); damageEnemy(e, h.amount, h.critical);
   }
   if ((dash.left -= dt) <= 0) player.dash = null;
@@ -862,6 +883,7 @@ function updateDash(dt) {
 
 function hurtPlayer(power, attacker = null) {
   if (travel || player.dying > 0 || (isTesting() && cheats.invincible)) return;
+  if (character.easy) power *= EASY_DAMAGE;
   const { defense, thorns, secondWind } = derive(character);
   const damage = Math.max(1, Math.round(power * (0.85 + Math.random() * 0.3) * 20 / (20 + defense)));
   player.hp -= damage; player.flash = 0.15; play(player.hp <= 0 ? 'mortHeros' : 'blesse', { gap: 160 });
@@ -905,6 +927,8 @@ function walkTo(point, range, dt) {
   return false;
 }
 
+const steering = () => Math.hypot(stick.x, stick.y) > 0.12 || ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'q', 'a', 'd', 'z', 'w', 's'].some(k => keys[k]);
+const strikeRange = e => REACH - 14 + e.radius;
 function updatePlayer(dt) {
   player.moving = false;
   attackTimer -= dt;
@@ -918,12 +942,20 @@ function updatePlayer(dt) {
   if (keys.arrowdown || keys.s) sy++;
   if (Math.hypot(sx, sy) > 0.12) {
     const dir = screenToWorldDirection(sx, sy);
-    walk(dir.x, dir.y, 145 * (1 + derive(character).speed / 100), dt); target = lootTarget = placeTarget = queued = null;
+    walk(dir.x, dir.y, 145 * (1 + derive(character).speed / 100), dt); target = lootTarget = placeTarget = null;
+    // Coup armé : il part en marchant, dès qu'un ennemi est à portée d'arme.
+    if (queued) {
+      const near = e => e?.alive && isVisible(world, e) && Math.hypot(e.x - player.x, e.y - player.y) <= strikeRange(e) + 4;
+      const e = near(focus) ? focus : near(nearest(world, player, 80)) ? nearest(world, player, 80) : null;
+      if (e) attack(e);
+    }
+    if (player.swing > 0 && player.facing) player.dir = player.facing; // on regarde ce qu'on frappe
   } else if (target?.alive) {
-    if (walkTo(target, REACH - 14 + target.radius, dt)) {
+    if (walkTo(target, strikeRange(target), dt)) {
       attack(target);
     }
-  } else if (lootTarget) {
+  } else if (queued && focus && Math.hypot(focus.x - player.x, focus.y - player.y) < SKILLS.braise.range) target = focus; // joystick lâché : il va frapper
+  else if (lootTarget) {
     if (lootTarget.taken) lootTarget = null;
     else if (walkTo(lootTarget, 20, dt)) { lootTarget.ignored = false; pickup(lootTarget); lootTarget = null; }
   }
@@ -1124,7 +1156,7 @@ function update(dt) {
     if (player.dying <= 0) { const go = afterDeath; afterDeath = null; go?.(); }
     return;
   }
-  updatePlayer(dt); updateVision(world, player); updateSkills(dt); updateEnemies(dt); updateDangers(dt);
+  updateAim(dt); updatePlayer(dt); updateVision(world, player); updateSkills(dt); updateEnemies(dt); updateDangers(dt);
   for (const drop of world.loot) {
     if (!drop.heard) { // annonce sonore des chutes, plus marquée pour les beaux objets
       drop.heard = true; const q = drop.item?.quality;
@@ -1151,7 +1183,7 @@ function loop(time) {
   const dt = Math.min(0.04, (time - last) / 1000 || 0.001); last = time;
   if (world) {
     if (!paused()) update(dt);
-    render(ctx, W, H, player, world, target, placeTarget, mapSpot(), quality);
+    render(ctx, W, H, player, world, target || focus, placeTarget, mapSpot(), quality);
   }
   requestAnimationFrame(loop);
 }
@@ -1182,7 +1214,7 @@ canvas.addEventListener('pointerdown', e => {
     return best;
   };
   const enemy = near(world.enemies.filter(o => o.alive && isVisible(world, o)), 18, 38);
-  if (enemy) { placeTarget = null; if (target !== enemy) queued = null; target = enemy; lootTarget = null; return; }
+  if (enemy) { placeTarget = null; target = chosen = enemy; lootTarget = null; return; }
   const drop = near(world.loot.filter(o => isSeen(world, o)), 6, 32);
   if (drop) { lootTarget = drop; target = placeTarget = queued = null; return; }
   const place = near(world.places.filter(o => !o.opened && isSeen(world, o)), 16, 46);
@@ -1190,7 +1222,20 @@ canvas.addEventListener('pointerdown', e => {
 });
 
 // « click » n'est pas émis de façon fiable si un autre doigt tient le joystick.
-for (const i of [0, 1, 2]) $('skill' + i).addEventListener('pointerdown', () => useSkill(i));
+for (const i of [0, 1, 2]) $('skill' + i).addEventListener('pointerdown', e => {
+  held = { slot: i, time: 0, pointer: e.pointerId };
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* geste déjà terminé */ }
+});
+// L'attaque part au relâchement ; glisser le doigt hors du bouton l'annule.
+for (const i of [0, 1, 2]) {
+  $('skill' + i).addEventListener('pointerup', e => {
+    if (held?.slot !== i || held.pointer !== e.pointerId) return;
+    held = null; if (world) world.preview = null;
+    const r = $('skill' + i).getBoundingClientRect();
+    if (e.clientX > r.left - 14 && e.clientX < r.right + 14 && e.clientY > r.top - 14 && e.clientY < r.bottom + 14) useSkill(i);
+  });
+  $('skill' + i).addEventListener('pointercancel', () => { held = null; if (world) world.preview = null; });
+}
 $('potion').addEventListener('pointerdown', () => {
   if (!world || paused() || player.dying > 0) return;
   const max = derive(character).maxHp;
@@ -1230,7 +1275,11 @@ $('closeTest').onclick = () => hide('testOverlay');
 $('testOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide('testOverlay'); });
 $('testToggle').onclick = () => { persist(); setTesting(!isTesting()); hide('soundOverlay'); switchCharacter(); if (world) say(isTesting() ? 'Mode test : ouvrez le bouton Test.' : 'Votre vraie partie est de retour.'); };
 $('testCopy').onclick = () => { copyRealCharacter(); hide('testOverlay'); switchCharacter(); say('Copie de votre Barbare remise à neuf.'); };
-$('testBtn').classList.toggle('hidden', !isTesting()); $('testToggle').textContent = isTesting() ? 'Quitter le mode test' : 'Activer le mode test'; $('testToggle').classList.toggle('on', isTesting());
+$('testBtn').classList.toggle('hidden', !isTesting()); syncMode();
+// Depuis l'accueil : entre directement en mode test et ouvre le panneau, ou en sort.
+$('menuTest').onclick = () => { const on = !isTesting(); setTesting(on); switchCharacter(); if (on) { startGame(); openTest(); } };
+for (const b of document.querySelectorAll('[data-easy]')) b.onclick = () => { character.easy = b.dataset.easy === '1'; persist(); syncMode(); updateHud(); };
+$('bestBuild').onclick = placeBest;
 $('journalBtn').onclick = () => openJournal();
 for (const [button, overlay] of [['closeJournal', 'journalOverlay'], ['closeForge', 'forgeOverlay'], ['talkLater', 'talkOverlay'], ['closeTravel', 'travelOverlay']]) $(button).onclick = () => hide(overlay);
 for (const id of ['journalOverlay', 'forgeOverlay', 'travelOverlay']) $(id).addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide(id); });
@@ -1247,12 +1296,12 @@ $('closeTrade').onclick = closeTrade;
 $('tradeOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) closeTrade(); });
 addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (n >= 0 && !e.repeat) useSkill(n); });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-addEventListener('blur', () => { keys = {}; stopStick(); });
+addEventListener('blur', () => { keys = {}; held = null; stopStick(); });
 
 updateSlots(); updateHud(); updateQuest(); requestAnimationFrame(loop);
 const look = appearance(character);
-$('start').disabled = true; $('start').textContent = 'Chargement…';
+$('start').disabled = $('menuTest').disabled = true; $('start').textContent = 'Chargement…';
 loadAll(['camp', 'landes', 'decor', 'dalles', 'taches', `heros${look.armor}`, ...(look.weapon ? [`arme${look.weapon}`] : []), ...(look.helm ? [`casque${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
-  $('start').disabled = false; $('start').textContent = 'Rejoindre le camp';
+  $('start').disabled = $('menuTest').disabled = false; $('start').textContent = 'Rejoindre le camp';
   loadAll(['souffleur', 'gangue', 'sonneuse', ...(coastOpen() ? COAST_SHEETS : [])]);
 });

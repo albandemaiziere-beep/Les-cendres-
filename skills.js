@@ -9,21 +9,21 @@ export const ATTRIBUTES = {
 // power = multiplicateur des dégâts du héros selon le rang.
 export const SKILLS = {
   braise: {
-    name: 'Coup de braise', branch: 'Fournaise', level: 1, needs: null, cost: 6, cooldown: 1.2,
+    name: 'Coup de braise', branch: 'Fournaise', level: 1, needs: null, cost: 6, cooldown: 1.2, range: 190,
     power: r => 1.5 + r * 0.25, burn: r => 0.15 + r * 0.05,
-    text: s => `Frappe une cible à ${pct(s.power)} des dégâts et la brûle 3 s.`,
+    text: s => `Frappe une cible à ${pct(s.power)} des dégâts et la brûle 3 s. Reste armé jusqu’au contact.`,
     icon: 'M12 2c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z'
   },
   onde: {
     name: 'Onde de cendre', branch: 'Fournaise', level: 3, needs: 'braise', cost: 9, cooldown: 2.5,
     power: r => 0.9 + r * 0.2, range: 280,
-    text: s => `Vague qui traverse les ennemis en ligne : ${pct(s.power)} des dégâts.`,
+    text: s => `Vague qui traverse les ennemis en ligne : ${pct(s.power)} des dégâts. Longue portée, arrêtée par les murs.`,
     icon: 'M3 18c5 0 5-6 9-6s4 6 9 6v3H3zM5 11c4 0 4-5 7-5s3 5 7 5'
   },
   cercle: {
     name: 'Cercle ardent', branch: 'Fournaise', level: 6, needs: 'onde', cost: 15, cooldown: 6,
     power: r => 1.2 + r * 0.25, radius: 105,
-    text: s => `Explosion autour du héros : ${pct(s.power)} des dégâts, repousse et brûle.`,
+    text: s => `Explosion autour du héros : ${pct(s.power)} des dégâts, repousse et brûle. Courte portée.`,
     burn: () => 0.2,
     icon: 'M12 3a9 9 0 1 0 .01 0zM12 7a5 5 0 1 1-.01 0zM12 10a2 2 0 1 0 .01 0z'
   },
@@ -40,9 +40,9 @@ export const SKILLS = {
     icon: 'M12 21C4 15 3 11 3 8a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3-1 7-9 13z'
   },
   ruee: {
-    name: 'Ruée du veilleur', branch: 'Rempart', level: 6, needs: 'souffle', cost: 10, cooldown: 5,
+    name: 'Ruée du veilleur', branch: 'Rempart', level: 6, needs: 'souffle', cost: 10, cooldown: 5, range: 220,
     power: r => 0.8 + r * 0.2, stun: r => 0.8 + r * 0.2,
-    text: s => `Fonce à travers les ennemis : ${pct(s.power)} des dégâts, étourdit ${s.stun.toFixed(1).replace('.', ',')} s.`,
+    text: s => `Fonce à travers les ennemis : ${pct(s.power)} des dégâts, étourdit ${s.stun.toFixed(1).replace('.', ',')} s. Portée moyenne.`,
     icon: 'M3 5l7 7-7 7v-4l3-3-3-3zM11 5l9 7-9 7v-4l3-3-3-3z'
   }
 };

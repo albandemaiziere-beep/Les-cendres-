@@ -364,6 +364,22 @@ function drawGroundFx(ctx, world, player, project) {
   ctx.globalAlpha = 1;
 }
 
+// Zone touchée par la compétence dont on tient le bouton : orange si elle touche, grise sinon.
+function drawPreview(ctx, zone, player, project) {
+  const color = zone.hits.size ? '255,150,60' : '170,165,155';
+  ctx.lineWidth = 2; ctx.strokeStyle = `rgba(${color},0.9)`; ctx.fillStyle = `rgba(${color},0.2)`;
+  for (const { dir, length } of zone.lines || []) {
+    ctx.beginPath();
+    for (const [along, side] of [[0, -24], [length, -24], [length, 24], [0, 24]]) {
+      const q = project({ x: player.x + dir.x * along - dir.y * side, y: player.y + dir.y * along + dir.x * side }); ctx.lineTo(q.x, q.y);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  if (zone.radius) { const p = project(player); ctx.beginPath(); ctx.ellipse(p.x, p.y, zone.radius * 1.02, zone.radius * 0.51, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  ctx.strokeStyle = '#ffd98a';
+  for (const e of zone.hits) { const p = project(e), r = e.radius * 1.5 + 6; ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r / 2, 0, 0, Math.PI * 2); ctx.stroke(); }
+}
+
 function drawEffects(ctx, effects, project) {
   ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#0c0a08';
   for (const e of effects) {
@@ -421,6 +437,7 @@ export function render(ctx, w, h, player, world, target, place, map, quality = 1
   }
 
   drawLight(ctx, w, h, world, player, project, quality);
+  if (world.preview) drawPreview(ctx, world.preview, player, project);
   for (const draw of overlay) draw();
 
   drawEffects(ctx, world.effects, project);

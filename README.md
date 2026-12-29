@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.1
+# Les Cendres — Version 1.2
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -30,7 +30,9 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `forge.js` : le Creuset.
 - `audio.js`, `sons.mp3`, `sons.json` : bruitages, ambiances et musique générative.
 - `outils/` : sources des figurines (`s.c`) et des sons (`sons.py`), inutiles pour jouer.
-- `essai.js` : mode test, activable dans « Son et image » ; il utilise une copie du héros.
+- `essai.js` : mode test, activable dans « Réglages » ; il utilise une copie du héros.
+- `conseil.js` : répartition conseillée des points, par classe.
+- `visee.js` : choix de l'ennemi visé et zones touchées.
 - `skills.js` : attributs, compétences et leur équilibrage.
 - `camp.js` : campement, prix, stock de la marchande.
 - `dungeon.js` : génération de la Fonderie engloutie.
@@ -40,12 +42,21 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
 
+## Nouveautés 1.2
+
+- Mode facile : les ennemis frappent 30 % moins fort et un bouton place tous les points au mieux.
+- Mode test et réglages accessibles depuis l'accueil.
+- Coup de braise : reste armé six secondes en marchant et part dès qu'un ennemi est à portée d'arme.
+- L'ennemi visé est toujours marqué, même au joystick.
+- Boutons allumés quand la compétence toucherait quelqu'un.
+- Garder le doigt sur un bouton montre la zone touchée ; relâcher lance, glisser dehors annule.
+
 ## Nouveautés 1.1
 - Matières refaites sur toutes les figurines et tous les décors : tissage, rouille, bois veiné, pierre fendue, boue.
 - Six sols redessinés, avec taches, herbes, os, gravats, coquillages et bougies semés au hasard.
 - Éclairage dynamique (`lumiere.js`) : chaque source éclaire la scène, les murs arrêtent la torche.
 - Réglage des graphismes : auto, élevés ou légers.
-- Joystick à gauche ou à droite, au choix dans « Son et image ».
+- Joystick à gauche ou à droite, au choix dans « Réglages ».
 - Mode test : téléportation, niveaux, quêtes, butin, monstres et compteur d'images.
 - Course du héros refaite : foulée longue, même vitesse, bruit de pas calé sur chaque appui.
 
