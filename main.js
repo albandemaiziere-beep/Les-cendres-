@@ -109,8 +109,32 @@ function enter(next, x, y) {
   world.waves = []; world.rings = []; world.shots = []; world.hazards = []; world.effects = [];
   $('zone').textContent = world.name;
   $('returnBtn').classList.toggle('hidden', !!world.camp);
-  updateVision(world, player, true);
-  updateHud(); updateTheme();
+  updateVision(world, player, true); standing = passageUnder();
+  ensureQuarry(); updateHud(); updateTheme();
+}
+
+// Un passage se prend aussi en marchant dedans, mais jamais celui sur lequel on vient d'arriver.
+const PASSAGES = new Set(['up', 'down', 'breach', 'gate']);
+let standing = null;
+const passageUnder = (extra = 0) => world.places.find(p => PASSAGES.has(p.kind) && !(p.opening > 0) && Math.hypot(p.x - player.x, p.y - player.y) < p.radius + 20 + extra) || null;
+function crossPassage() {
+  const at = passageUnder(standing ? 10 : 0);
+  if (at && at !== standing && !travel) { standing = at; placeTarget = null; interact(at); } else if (!at) standing = null;
+}
+
+// Une quête en cours trouve toujours de quoi être menée à bien, même dans un lieu déjà nettoyé.
+const QUARRY = { ringer: ['sonneuse', 'landes', true], weeper: ['pleureuse', 'cote'], sheep: ['charognard', 'landes', false], coast: ['noye', 'cote'], kill: ['squelette', 'landes', false] };
+function ensureQuarry() {
+  const q = quest(), s = character.quest, rule = q && s.state === 'active' && QUARRY[q.event];
+  if (!rule || world.camp || (world.region || 'landes') !== rule[1] || (rule[2] !== undefined && !!world.grid !== rule[2])) return;
+  const counts = e => e.alive && !e.minion && (q.event === 'kill' || q.event === 'coast' || e.type === rule[0]);
+  let missing = q.need - s.count - world.enemies.filter(counts).length;
+  for (let tries = 0; missing > 0 && tries < 400; tries++) {
+    const a = Math.random() * 6.283, d = 330 + Math.random() * 500, x = world.grid ? Math.random() * world.size * 64 : player.x + Math.cos(a) * d, y = world.grid ? Math.random() * world.size * 64 : player.y + Math.sin(a) * d;
+    if (Math.hypot(x - player.x, y - player.y) < 300) continue;
+    if (world.grid ? ![[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].every(([i, j]) => isFloor(world, x + i, y + j)) : Math.hypot(x, y) > world.radius - 60) continue;
+    world.enemies.push(makeEnemy(rule[0], x, y, character.level + (rule[1] === 'cote' ? 2 : 0), Math.random)); load(rule[0]); missing--;
+  }
 }
 
 function enterCamp(text) {
@@ -162,7 +186,7 @@ function addBreach(x, y, opening) {
 function openBreach() {
   if (!world || world.camp || paused() || player.dying > 0) return;
   placeTarget = addBreach(player.x, player.y, 2); target = lootTarget = queued = null;
-  play('breche'); say('La brèche s’ouvre… restez près d’elle.');
+  standing = placeTarget; play('breche'); say('La brèche s’ouvre… restez près d’elle.');
 }
 
 function interact(place) {
@@ -179,7 +203,7 @@ function interact(place) {
   else if (place.kind === 'chest') { if (!place.opened) { openChest(world, place, character.level, derive(character).find); if (place.rich) for (let i = 0; i < 3; i++) world.loot.push({ x: place.x + 40 - i * 34, y: place.y + 48, kind: 'item', item: rollItem(character.level + 3, Math.random, i ? 1 : 5) }); sound('coffre', place); say('Le coffre cède.'); } }
   else if (world.camp) travel = () => {
     play('passage');
-    const { x, y } = field.places.find(p => p.kind === 'breach'); dropBreach();
+    const { x, y } = field.places.find(p => p.kind === 'breach') || field.places.find(p => p.kind === 'up') || { x: 0, y: 0 }; dropBreach();
     enter(field, x, y); say('La brèche se referme derrière vous.');
   };
   else travel = () => { play('passage'); enterCamp('Vous êtes au camp. La brèche vous attend.'); };
@@ -196,7 +220,7 @@ function showSpeed(ms) {
   speedSum = speedCount = speedWorst = 0;
 }
 function testGo(place) {
-  if (place === 'camp') { field = null; expedition = []; enterCamp('Retour au camp.'); return; }
+  if (place === 'camp') { if (!world.camp) addBreach(player.x, player.y, 0); enterCamp('Retour au camp.'); return; }
   const coast = ['greve', 'bouee', 'cale', 'maelys'].includes(place);
   newExpedition(coast ? 'cote' : place === 'landes' ? 'landes' : 'fonderie');
   if (place === 'orvain' || place === 'cale' || place === 'maelys') changeDepth(1);
@@ -217,17 +241,19 @@ const testApi = {
     e.awake = true; e.stun = 0.6; load(type); world.enemies.push(e);
   }
 };
+let testTab = 0;
 function renderTest(note = '') {
-  const box = $('testBody'); box.replaceChildren(); $('testNote').textContent = note || 'Copie de votre héros : rien ici ne touche à votre vraie partie.';
-  for (const [title, buttons] of sections(testApi)) {
-    const head = document.createElement('div'), row = document.createElement('div'); head.className = 'section-label'; head.textContent = title; row.className = 'tools';
-    for (const b of buttons) {
-      const button = document.createElement('button'); button.className = 'ui-btn' + (b.on ? ' on' : ''); button.textContent = b.label;
-      button.onclick = () => { const text = b.run(); persist(); updateHud(); updateQuest(); if (b.keep) renderTest(typeof text === 'string' ? text : ''); else hide('testOverlay'); };
-      row.append(button);
-    }
-    box.append(head, row);
+  const box = $('testBody'), tabs = document.createElement('div'), row = document.createElement('div'), all = sections(testApi);
+  $('testNote').textContent = note || 'Copie de votre héros : rien ici ne touche à votre vraie partie.';
+  tabs.className = 'tabs'; row.className = 'tools';
+  all.forEach(([title], i) => { const t = document.createElement('button'); t.className = 'ui-btn' + (i === testTab ? ' on' : ''); t.textContent = title.split(' ')[0] === 'Quête' || i === 2 ? 'Quêtes' : title; t.onclick = () => { testTab = i; renderTest(); }; tabs.append(t); });
+  const [title, buttons] = all[testTab], head = document.createElement('div'); head.className = 'section-label'; head.textContent = title;
+  for (const b of buttons) {
+    const button = document.createElement('button'); button.className = 'ui-btn' + (b.on ? ' on' : ''); button.textContent = b.label;
+    button.onclick = () => { const text = b.run(); persist(); updateHud(); updateQuest(); if (b.keep) renderTest(typeof text === 'string' ? text : ''); else hide('testOverlay'); };
+    row.append(button);
   }
+  box.replaceChildren(tabs, head, row);
 }
 function openTest() { if (!world) return; stopStick(); keys = {}; renderTest(); show('testOverlay'); }
 function syncMode() {
@@ -303,7 +329,11 @@ function updateEvent(dt) {
 const quest = () => QUESTS[character.quest.index];
 const show = id => $(id).classList.remove('hidden'), hide = id => $(id).classList.add('hidden');
 
+// Tout ce qui est accompli est retenu, même avant qu'un habitant ne le demande.
+const PAST = { boss: () => character.bossKills, keeper: () => character.keeperKills, page: () => character.pages, temper: () => [...character.inventory, ...Object.values(character.equipment)].some(i => i?.temper) ? 1 : 0 };
+const already = event => Math.max(character.deeds[event] || 0, PAST[event]?.() || 0);
 function progress(event, amount = 1) {
+  character.deeds[event] = (character.deeds[event] || 0) + amount;
   const q = quest(), s = character.quest;
   if (!q || s.state !== 'active' || q.event !== event) return;
   s.count = Math.min(q.need, s.count + amount);
@@ -329,7 +359,8 @@ function talkTo(who) {
   if (q && q.giver === who) {
     if (s.state === 'offer') return speak(who, q.offer, () => {
       s.state = 'active'; s.count = 0; play('quete'); say(`Nouvelle quête : ${q.title}.`);
-      if (q.event === 'page') progress('page', Math.min(q.need, character.pages));
+      s.count = Math.min(q.need, already(q.event));
+      if (s.count >= q.need) { s.state = 'ready'; persist(); updateQuest(); return speak(who, ['Attends… c’est déjà fait ? Alors tu mérites ce qui suit.', ...q.done], () => reward(q), 'Terminer'); }
       persist(); updateQuest();
     }, 'Accepter');
     if (s.state === 'ready') return speak(who, q.done, () => reward(q), 'Terminer');
@@ -404,8 +435,7 @@ function renderForge(note = '') {
     for (const b of $('forgeWorn').children) b.disabled = true;
     [...$('forgeBag').children].forEach((b, i) => { b.disabled = i === fusing || character.inventory[i]?.quality !== first.quality; if (i === fusing) b.classList.add('selected'); });
   }
-  const box = $('forgeDetails'); box.replaceChildren();
-  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
+  const add = detailPanel('forgeDetails');
   const from = selected && (selected.where === 'bag' ? character.inventory : character.equipment), item = from?.[selected.key];
   if (note) add('div', note, 'item-unique');
   if (first) {
@@ -433,7 +463,7 @@ function renderForge(note = '') {
     if (character.bossKills < UNLOCK.imprint) add('div', 'Endormir Orvain à nouveau révélera d’autres procédés.', 'sub');
     return;
   }
-  add('strong', titleOf(item), `item-${item.quality}`); itemLines(item).forEach(line => add('div', line));
+  add('strong', titleOf(item), `item-${item.quality}`); add('div', itemLines(item).join(' · '), 'props');
   // Une action qui détruit demande deux touchers.
   const action = (id, label, cost, run, destroys = false) => {
     const b = add('button', confirming === id ? 'Confirmer ?' : `${label}${cost ? ` : ${cost} larmes` : ''}`, 'ui-btn' + (confirming === id ? ' on' : ''));
@@ -476,14 +506,13 @@ function growBag() {
 function renderTrade(note = '') {
   const shop = trade === 'shop', other = shop ? character.stock : character.stash;
   $('tradeTitle').textContent = shop ? 'Odrane, chineuse' : 'Coffre';
-  $('tradeGold').textContent = `Or : ${character.gold}`;
+  $('tradeGold').textContent = `${character.gold.toLocaleString('fr-FR')} or`;
   $('otherTitle').textContent = shop ? 'À vendre' : 'Au coffre';
   $('otherGrid').replaceChildren(...other.map((item, key) => slotButton(item, shop ? 'Vendu' : 'Vide', { where: 'other', key }, renderTrade)));
   $('bagTitle').textContent = `Votre sac : ${character.inventory.filter(Boolean).length} / ${character.inventory.length}`;
   $('tradeBag').replaceChildren(...character.inventory.map((item, key) => slotButton(item, 'Vide', { where: 'bag', key }, renderTrade)));
 
-  const box = $('tradeDetails'); box.replaceChildren();
-  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
+  const add = detailPanel('tradeDetails');
   const from = selected && (selected.where === 'bag' ? character.inventory : other), item = from?.[selected.key];
   if (item) {
     describe(add, item);
@@ -491,7 +520,7 @@ function renderTrade(note = '') {
     const price = shop ? (mine ? sellPrice(item) : buyPrice(item)) : 0;
     const label = !shop ? (mine ? 'Déposer' : 'Reprendre') : mine ? `Vendre ${price} or` : `Acheter ${price} or`;
     const full = !(shop && mine) && !to.includes(null), poor = shop && !mine && character.gold < price;
-    const button = add('button', label, 'ui-btn'); button.disabled = full || poor;
+    const button = add('button', label, 'ui-btn on'); button.disabled = full || poor;
     if (full) add('div', mine ? 'Le coffre est plein.' : 'Votre sac est plein.', 'sub');
     else if (poor) add('div', `Il vous manque ${price - character.gold} or.`, 'sub');
     button.onclick = () => {
@@ -504,19 +533,22 @@ function renderTrade(note = '') {
       selected = null; persist(); updateHud();
       renderTrade(!shop ? `${item.name} : c'est fait.` : `${item.name} ${mine ? 'vendu' : 'acheté'}.`);
     };
+    if (shop && !mine && canWear(item) && !full && !poor) add('button', 'Acheter et équiper', 'ui-btn').onclick = () => {
+      button.onclick(); const i = character.inventory.indexOf(item); if (i >= 0) equipItem(i); selected = null; renderTrade(`${item.name} acheté et équipé.`);
+    };
   } else add('div', note || (shop ? 'Touchez un objet pour l’acheter ou le vendre.' : 'Touchez un objet pour le déplacer.'), 'sub');
   if (shop) {
     const potion = add('button', `Potion ${POTION_PRICE} or`, 'ui-btn'); potion.disabled = character.gold < POTION_PRICE;
     const normals = character.inventory.filter(i => i?.quality === 'normal');
-    if (normals.length) {
+    if (normals.length && !item) {
       const total = normals.reduce((t, i) => t + sellPrice(i), 0);
-      add('button', `Vendre les ${normals.length} objets normaux : ${total} or`, 'ui-btn').onclick = () => {
+      add('button', `Vendre ${normals.length > 1 ? `les ${normals.length} objets normaux` : 'l’objet normal'} : ${total} or`, 'ui-btn').onclick = () => {
         character.inventory = character.inventory.map(i => i?.quality === 'normal' ? null : i);
         character.gold += total; play('vendre'); selected = null; persist(); updateHud(); renderTrade(`Vendu pour ${total} or.`);
       };
     }
     const size = character.inventory.length, cost = BAG_PRICES[size];
-    if (cost) {
+    if (cost && !item) {
       const grow = add('button', `Sac à ${size + BAG_STEP} places : ${cost} or`, 'ui-btn'); grow.disabled = character.gold < cost;
       grow.onclick = () => { character.gold -= cost; play('equiper'); growBag(); updateHud(); renderTrade(`Votre sac compte ${character.inventory.length} places.`); };
     }
@@ -530,7 +562,7 @@ function updateHud() {
   if (player) player.look = appearance(character);
   const d = derive(character), hp = player ? player.hp : d.maxHp;
   $('stats').textContent = `${heroName()} · Niveau ${character.level}`;
-  $('gold').textContent = `Or : ${character.gold}`;
+  $('gold').textContent = `${character.gold.toLocaleString('fr-FR')} or`;
   $('potionCount').textContent = character.potions;
   $('hpbar').style.width = Math.max(0, Math.min(100, hp / d.maxHp * 100)) + '%';
   $('hptext').textContent = `${Math.max(0, Math.ceil(hp))} / ${d.maxHp}`;
@@ -575,25 +607,64 @@ function slotButton(item, label, ref, redraw = renderInventory) {
     icon.className = 'icon'; icon.style.backgroundPosition = `${-(n % 8) * 48}px ${-Math.floor(n / 8) * 48}px`;
     button.append(icon); button.setAttribute('aria-label', item.name);
     if (item.temper) { const t = document.createElement('b'); t.textContent = `+${item.temper}`; button.append(t); }
+    const better = ref.where !== 'worn' && verdict(item);
+    if (better) { const m = document.createElement('em'); m.className = better > 0 ? 'up' : 'down'; m.textContent = better > 0 ? '▲' : '▼'; button.append(m); }
   } else button.textContent = label;
   button.disabled = !item;
-  button.onclick = () => { selected = ref; redraw(); };
+  button.onclick = () => { selected = trade && redraw === renderTrade && button.classList.contains('selected') ? null : ref; redraw(); }; // au commerce, un second toucher referme
   return button;
 }
 
-function describe(add, item) {
+// Remplit un panneau de détail : le texte d'un côté, les boutons toujours visibles de l'autre.
+function detailPanel(id) {
+  const info = document.createElement('div'), acts = document.createElement('div'); info.className = 'info'; acts.className = 'acts';
+  $(id).replaceChildren(info, acts);
+  return (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; (tag === 'button' ? acts : info).append(e); return e; };
+}
+
+/* Comparaison : le héros tel qu'il serait avec l'objet, contre ce qu'il est maintenant. */
+const COMPARED = { damage: ['Dégâts'], critical: ['Critique', ' %'], haste: ['Vitesse d’attaque', ' %'], skill: ['Compétences', ' %'], defense: ['Défense'], maxHp: ['Vie'], maxMana: ['Mana'], manaRegen: ['Mana par seconde'], speed: ['Déplacement', ' %'], leech: ['Vie volée', ' %'], find: ['Trouvailles', ' %'] };
+const COVERED = new Set(['damage', 'critical', 'haste', 'skill', 'defense', 'hp', 'mana', 'manaRegen', 'speed', 'leech', 'find']);
+const wearing = (item, slot) => derive({ ...character, equipment: { ...character.equipment, [slot]: item } });
+const slotsFor = item => item.type === 'ring' ? character.equipment.ring && character.equipment.ring2 ? ['ring', 'ring2'] : [character.equipment.ring ? 'ring2' : 'ring'] : [item.type];
+const canWear = item => { const owner = ownerOf(item); return !owner || owner === character.class; };
+const rating = d => d.damage * (1 + d.critical / 100) * (1 + d.haste / 200) * (1 + d.skill / 250) * (1 + d.leech / 60) * d.maxHp * (20 + d.defense) * (1 + (d.maxMana + d.manaRegen * 15) / 400) * (1 + d.speed / 200);
+const powersOf = item => item ? Object.keys(STAT_LABELS).filter(k => item[k] && !COVERED.has(k)).map(k => STAT_LABELS[k](item[k])) : [];
+const number = v => String(Math.round(v * 10) / 10).replace('.', ',');
+// 1 : meilleur, -1 : moins bon, 0 : équivalent, null : ne se porte pas.
+function verdict(item) {
+  if (!canWear(item)) return null;
+  const now = rating(derive(character)), best = Math.max(...slotsFor(item).map(slot => rating(wearing(item, slot)) / now));
+  const worn = slotsFor(item).map(slot => character.equipment[slot]);
+  if (Math.abs(best - 1) < 0.01) return worn.some(w => !w) || powersOf(item).length > Math.min(...worn.map(w => powersOf(w).length)) ? 1 : 0;
+  return best > 1 ? 1 : -1;
+}
+function compare(add, item) {
+  const now = derive(character);
+  for (const [i, slot] of slotsFor(item).entries()) {
+    const worn = character.equipment[slot], then = wearing(item, slot), rows = [];
+    add('div', worn ? `À la place de ${titleOf(worn)}${slotsFor(item).length > 1 ? ` (anneau ${i + 1})` : ''}` : 'Emplacement libre', 'versus');
+    for (const [key, [label, unit = '']] of Object.entries(COMPARED)) {
+      const gain = Math.round((then[key] - now[key]) * 10) / 10;
+      if (gain) rows.push([gain > 0, `${label} ${number(now[key])} → ${number(then[key])}${unit}`, `${gain > 0 ? '+' : '−'}${number(Math.abs(gain))}`]);
+    }
+    const box = add('div', '', 'gains');
+    for (const [up, text, gain] of rows) { const row = document.createElement('div'), b = document.createElement('b'); row.className = up ? 'up' : 'down'; row.textContent = text; b.textContent = gain; row.append(b); box.append(row); }
+    if (!rows.length) box.textContent = 'Mêmes statistiques.';
+    const had = powersOf(worn), has = powersOf(item);
+    for (const p of has.filter(x => !had.includes(x))) add('div', `Gagne : ${p}`, 'up');
+    for (const p of had.filter(x => !has.includes(x))) add('div', `Perd : ${p}`, 'down');
+  }
+}
+
+// La comparaison vient en premier : c'est elle qui aide à décider.
+function describe(add, item, versus = true) {
   add('strong', titleOf(item), `item-${item.quality}`);
   const owner = ownerOf(item); if (owner && (item.class || owner !== character.class)) add('div', `Réservé : ${CLASS_LABELS[owner]}`, item.class ? 'item-essentiel' : 'sub');
+  if (versus && canWear(item)) compare(add, item);
+  add('div', `${TYPE_LABELS[item.type]} · ${item.quality === 'unique' || item.base === item.name ? '' : `${item.base || item.name} · `}${item.quality}`, versus ? 'sub versus' : 'sub');
   if (item.imprint) add('div', `Empreinte : ${item.imprint}`, 'item-unique');
-  add('div', `${TYPE_LABELS[item.type]} · ${item.quality === 'unique' || item.base === item.name ? '' : `${item.base || item.name} · `}${item.quality}`, 'sub');
-  itemLines(item).forEach(line => add('div', line));
-  const slots = item.type === 'ring' ? ['ring', 'ring2'] : [item.type];
-  if (slots.some(slot => character.equipment[slot] === item)) return;
-  for (const slot of slots) {
-    const worn = character.equipment[slot];
-    if (worn) add('div', `Porté : ${worn.name} (${itemLines(worn).join(', ')})`, 'sub');
-  }
-  if (!slots.some(slot => character.equipment[slot])) add('div', 'Rien de porté à cet emplacement.', 'sub');
+  add('div', itemLines(item).join(' · '), 'props');
 }
 
 const ORDER = ['essentiel', 'unique', 'rare', 'magique', 'normal'];
@@ -611,21 +682,22 @@ function renderInventory() {
   $('invTitle').textContent = `Sac : ${character.inventory.filter(Boolean).length} / ${character.inventory.length}`;
   $('invGrid').replaceChildren(...character.inventory.map((item, key) => slotButton(item, 'Vide', { where: 'bag', key })));
 
-  const box = $('details'); box.replaceChildren();
-  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
+  $('bagGold').textContent = `${character.gold.toLocaleString('fr-FR')} or`;
+  const add = detailPanel('details');
   const item = selected && (selected.where === 'bag' ? character.inventory[selected.key] : character.equipment[selected.key]);
   if (!item) {
-    add('div', 'Touchez un objet pour voir ses propriétés.', 'sub');
+    add('div', 'Touchez un objet pour le comparer à ce que vous portez.', 'sub');
+    add('div', '▲ meilleur   ▼ moins bon', 'sub');
     add('div', `Objets uniques découverts : ${uniquesFor().filter(u => character.found.includes(u.name)).length} / ${uniquesFor().length}`, 'item-unique');
     add('div', uniquesFor().map(u => character.found.includes(u.name) ? u.name : '???').join(' · '), 'sub');
     return;
   }
 
-  describe(add, item);
+  describe(add, item, selected.where === 'bag');
   if (selected.where === 'bag') {
     const both = item.type === 'ring' && character.equipment.ring && character.equipment.ring2;
-    if (both) for (const [slot, n] of [['ring', 1], ['ring2', 2]]) add('button', `Remplacer l'anneau ${n}`, 'ui-btn').onclick = () => equipItem(selected.key, slot);
-    else add('button', 'Équiper', 'ui-btn').onclick = () => equipItem(selected.key);
+    if (both) for (const [slot, n] of [['ring', 1], ['ring2', 2]]) add('button', `Remplacer l'anneau ${n}`, 'ui-btn on').onclick = () => equipItem(selected.key, slot);
+    else { const b = add('button', 'Équiper', 'ui-btn on'); b.disabled = !canWear(item); b.onclick = () => equipItem(selected.key); }
     add('button', 'Jeter', 'ui-btn').onclick = () => discardItem(selected.key);
   } else add('button', 'Retirer', 'ui-btn').onclick = () => {
     const free = character.inventory.indexOf(null);
@@ -664,13 +736,13 @@ function renderHero() {
     }));
   }
   const id = chosenSkill, rank = character.skills[id] || 0, s = skillAt(id, Math.max(1, rank)), reason = lockReason(character, id);
-  const box = $('skillDetails');
-  box.innerHTML = `<strong>${s.name}</strong><div>${s.description}</div>`
+  const box = $('skillDetails'), info = document.createElement('div'), acts = document.createElement('div'); info.className = 'info'; acts.className = 'acts'; box.replaceChildren(info, acts);
+  info.innerHTML = `<strong>${s.name}</strong><div>${s.description}</div>`
     + (s.passive ? '' : `<div class="sub">${s.cost} mana · recharge ${String(s.cooldown).replace('.', ',')} s</div>`)
     + (rank && rank < MAX_RANK ? `<div class="sub">Rang ${rank + 1} : ${skillAt(id, rank + 1).description}</div>` : '')
     + (reason ? `<div class="sub">${reason}</div>` : '');
   const button = (text, action, on) => {
-    const b = document.createElement('button'); b.className = 'ui-btn' + (on ? ' on' : ''); b.textContent = text; b.onclick = action; box.append(b);
+    const b = document.createElement('button'); b.className = 'ui-btn' + (on ? ' on' : ''); b.textContent = text; b.onclick = action; acts.append(b);
   };
   if (!reason) button(rank ? 'Améliorer' : 'Apprendre', () => { learn(character, id); updateSlots(); refreshHero(); });
   if (rank && !s.passive) character.slots.forEach((old, i) => button(`Bouton ${i + 1}`, () => {
@@ -680,10 +752,16 @@ function renderHero() {
   }, old === id));
 }
 function refreshHero() { persist(); updateHud(); renderHero(); }
-function openHero() { if (!world) return; $('heroTitle').textContent = character.name ? `${character.name}, ${classOf(character).label}` : classOf(character).title; $('buildNote').textContent = ''; $('bestBuild').classList.toggle('hidden', !(character.easy || isTesting())); renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
+function openHero() { if (!world) return; $('heroTitle').textContent = character.name ? `${character.name}, ${classOf(character).label}` : classOf(character).title; $('buildNote').textContent = ''; askEasy = false; $('bestBuild').textContent = character.easy || isTesting() ? 'Répartir au mieux' : 'Répartir au mieux (facile)'; renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
 function closeHero() { $('heroOverlay').classList.add('hidden'); }
 // Mode facile (et mode test) : le jeu place tous les points au mieux pour la classe et l'équipement.
+let askEasy = false;
 function placeBest() {
+  if (!character.easy && !isTesting()) {
+    if (!askEasy) { askEasy = true; $('bestBuild').textContent = 'Passer en facile et répartir'; $('buildNote').textContent = 'Réservé au mode facile. Touchez encore pour changer de difficulté.'; return; }
+    character.easy = true; syncMode();
+  }
+  askEasy = false; $('bestBuild').textContent = 'Répartir au mieux';
   Object.assign(character, adviseBuild(character));
   const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
   const first = Object.keys(character.skills)[0]; if (first) chosenSkill = first;
@@ -1018,7 +1096,7 @@ function updatePlayer(dt) {
   if (keys.arrowdown || keys.s) sy++;
   if (Math.hypot(sx, sy) > 0.12) {
     const dir = screenToWorldDirection(sx, sy);
-    walk(dir.x, dir.y, 145 * (1 + derive(character).speed / 100), dt); target = lootTarget = placeTarget = null;
+    walk(dir.x, dir.y, 145 * (1 + derive(character).speed / 100), dt); target = lootTarget = placeTarget = null; crossPassage();
     // Coup armé : il part en marchant, dès qu'un ennemi est à portée d'arme.
     if (queued) {
       const near = e => e?.alive && isVisible(world, e) && Math.hypot(e.x - player.x, e.y - player.y) <= strikeRange(e) + 4;
@@ -1284,20 +1362,23 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stickEl
 
 canvas.addEventListener('pointerdown', e => {
   if (!world) return;
-  const near = (list, lift, max) => {
+  let span = 0; // distance de l'objet retenu
+  // tall : hauteur de l'image. On peut toucher l'objet n'importe où entre son pied et son nom.
+  const near = (list, lift, max, tall = () => 0) => {
     let best = null;
     for (const o of list) {
-      const p = worldToScreen(o.x, o.y, W, H, player.x, player.y);
-      const d = Math.hypot(p.x - e.clientX, p.y - lift - e.clientY);
+      const p = worldToScreen(o.x, o.y, W, H, player.x, player.y), up = p.y - lift - e.clientY;
+      const d = span = Math.hypot(p.x - e.clientX, up - Math.max(0, Math.min(tall(o), up)));
       if (d < max) { max = d; best = o; }
     }
-    return best;
+    span = max; return best;
   };
+  const TALL = { breach: 78, npc: 56, merchant: 56, buoy: 60, crucible: 36, down: 34, up: 34 };
+  const place = near(world.places.filter(o => !o.opened && isSeen(world, o)), 12, 46, o => o.art ? 84 : TALL[o.kind] || 20), placeGap = place ? span : Infinity;
   const enemy = near(world.enemies.filter(o => o.alive && isVisible(world, o)), 18, 38);
-  if (enemy) { placeTarget = null; target = chosen = enemy; lootTarget = null; return; }
-  const drop = near(world.loot.filter(o => isSeen(world, o)), 6, 32);
+  if (enemy && !(PASSAGES.has(place?.kind) && placeGap < span)) { placeTarget = null; target = chosen = enemy; lootTarget = null; return; }
+  const drop = !(PASSAGES.has(place?.kind) && placeGap < 14) && near(world.loot.filter(o => isSeen(world, o)), 6, 32);
   if (drop) { lootTarget = drop; target = placeTarget = queued = null; return; }
-  const place = near(world.places.filter(o => !o.opened && isSeen(world, o)), 16, 46);
   if (place) { placeTarget = place; target = lootTarget = queued = null; }
 });
 
@@ -1348,6 +1429,17 @@ let stickSide = 'left';
 try { stickSide = localStorage.getItem(STICK_STORE) === 'right' ? 'right' : 'left'; } catch { /* réglage par défaut */ }
 setStickSide(stickSide);
 for (const b of document.querySelectorAll('[data-stick]')) b.onclick = () => setStickSide(b.dataset.stick);
+// Marges : certains iPhone cachent les bords sous l'encoche ou les coins arrondis.
+const EDGE_STORE = 'les-cendres-marges-v1';
+function setEdges(mode) {
+  document.body.dataset.edges = mode; planAt = null;
+  for (const b of document.querySelectorAll('[data-edge]')) b.classList.toggle('on', b.dataset.edge === mode);
+  try { localStorage.setItem(EDGE_STORE, mode); } catch { /* réglage non gardé */ }
+}
+let edges = 'normales';
+try { edges = ['fines', 'larges'].find(m => m === localStorage.getItem(EDGE_STORE)) || edges; } catch { /* réglage par défaut */ }
+setEdges(edges);
+for (const b of document.querySelectorAll('[data-edge]')) b.onclick = () => setEdges(b.dataset.edge);
 for (const b of document.querySelectorAll('[data-image]')) { b.classList.toggle('on', b.dataset.image === graphics); b.onclick = () => setGraphics(b.dataset.image); }
 document.addEventListener('click', e => { if (e.target.closest('button')) play('toucher'); });
 $('testBtn').onclick = openTest;

@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.5
+# Les Cendres — Version 1.6
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -43,6 +43,14 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.6
+
+- Menus refaits : la liste d'un côté, le détail et ses boutons de l'autre, sans défiler pour agir.
+- Comparaison avec l'équipement porté : gains en vert, pertes en rouge, et repères ▲ ▼ dans les cases.
+- Or total sous le nom du héros ; réglage des marges de l'écran.
+- Une quête déjà accomplie se termine dès qu'elle est proposée. Un lieu nettoyé se repeuple si la quête en cours l'exige.
+- Passages : on peut toucher toute leur image ou marcher dedans. En mode test, « Camp » garde le portail de retour.
 
 ## Nouveautés 1.5
 
