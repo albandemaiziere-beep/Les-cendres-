@@ -9,7 +9,8 @@ import { CLASSES, classOf } from './classes.js';
 import { cheats, sections } from './essai.js';
 import { adviseBuild } from './conseil.js';
 import { createGlass } from './verre.js';
-import { BOSS_WORDS, REACTIONS, chatter, epilogue, isaureName, linesFor } from './isaure.js';
+import { SEATS, lateScene, moodOf, owesTalk, vowOf } from './choix.js';
+import { BOSS_WORDS, REACTIONS, chatter, epilogue, isaureName, linesFor, makePeace } from './isaure.js';
 import { load, loadAll } from './sprites.js';
 import { FAMILIES, FURNACE, TRAITS, makeEnemy } from './monsters.js';
 import { createDungeon } from './dungeon.js';
@@ -351,12 +352,15 @@ function updateQuest() { $('questText').textContent = questLine(); refreshCamp()
 function refreshCamp() {
   if (!camp) return;
   const q = quest(), s = character.quest;
-  for (const p of camp.places) if (p.kind === 'npc') p.mark = q && q.giver === p.who && s.state !== 'active' ? s.state : null;
+  const mood = moodOf(character); camp.cold = mood === 'froid';
+  for (const p of camp.places) if (SEATS[p.who]) [p.x, p.y] = SEATS[p.who][mood] || SEATS[p.who][''];
+  for (const p of camp.places) if (p.kind === 'npc') p.mark = p.who === 'ilse' && owesTalk(character) ? 'ready' : q && q.giver === p.who && s.state !== 'active' ? s.state : null;
   if (character.crucible && !camp.places.some(p => p.kind === 'crucible')) camp.places.push({ ...CRUCIBLE });
 }
 
 function talkTo(who) {
   const q = quest(), s = character.quest;
+  if (who === 'ilse' && owesTalk(character)) return speak(who, lateScene(linesFor(character, QUESTS[5], 'done')), null, 'D’accord', 'coulee');
   if (q && q.giver === who) {
     if (s.state === 'offer') return speak(who, linesFor(character, q, 'offer'), () => {
       s.state = 'active'; s.count = 0; play('quete'); say(`Nouvelle quête : ${q.title}.`);
@@ -367,6 +371,7 @@ function talkTo(who) {
     if (s.state === 'ready') return speak(who, linesFor(character, q, 'done'), () => reward(q), 'Terminer', q.id);
     return speak(who, linesFor(character, q, 'idle'));
   }
+  if (!q && who === 'ilse' && moodOf(character) === 'froid') return speak(who, makePeace(character), null, 'Au revoir', 'gardienne');
   if (!q && who === 'ilse') return speak(who, [epilogue(character, TALK.epilogue)]);
   const lines = chatter(character, who, TALK[who]); speak(who, [lines[Math.floor(Math.random() * lines.length)]]);
 }
@@ -380,14 +385,24 @@ function speak(who, lines, after = null, last = 'Au revoir', topic = null) {
     const line = queue.shift();
     if (line === undefined) { close(); after?.(); return; }
     if (line.choice) {
-      portrait(3, `${isaureName(character)}, souffleuse de verre`); $('speech').textContent = 'Que faire ?';
-      next.classList.remove('on'); for (const b of [next, other]) { b.disabled = true; setTimeout(() => { b.disabled = false; }, 800); } // évite un choix par accident en enchaînant les répliques
-      line.choice.forEach(([label, key, more], i) => { const b = i ? other : next; b.textContent = label; b.classList.remove('hidden'); b.onclick = () => { if (topic) character.choices[topic] = key; persist(); queue.unshift(...more); step(); }; });
+      const glassy = glass.active(); if (glassy) portrait(3, `${isaureName(character)}, souffleuse de verre`); else $('speaker').textContent = 'Votre réponse';
+      $('speech').replaceChildren(...line.choice.map(([label, , , hint]) => { const p = document.createElement('div'), b = document.createElement('b'); p.className = 'option'; b.textContent = label; p.append(b, ` : ${hint}`); return p; }));
+      next.classList.remove('on');
+      line.choice.forEach(([label, key, more], i) => {
+        const b = i ? other : next; b.textContent = label; b.classList.remove('hidden');
+        b.disabled = true; setTimeout(() => { b.disabled = false; }, 800); // évite un choix par accident en enchaînant les répliques
+        b.onclick = () => {
+          if (topic) character.choices[topic] = key;
+          persist(); updateHud(); refreshCamp(); play('quete');
+          const vow = topic === 'coulee' && vowOf(character); if (vow) say(`${vow.name} : ${vow.text}.`);
+          queue.unshift(...more); step();
+        };
+      });
       return;
     }
     const angry = line.startsWith('—! '), mine = angry || line.startsWith('— ');
-    if (mine) { portrait(angry ? 4 : 3, `${isaureName(character)}, souffleuse de verre`); play('larme', { gain: 0.8 }); } else portrait(PEOPLE[who].portrait, PEOPLE[who].name);
-    $('speech').textContent = mine ? line.slice(angry ? 3 : 2) : line;
+    if (mine) { portrait(angry ? 4 : 3, `${isaureName(character)}, souffleuse de verre`); play('larme', { gain: 0.8 }); } else { const by = line.startsWith('@') ? line.slice(1, line.indexOf(' ')) : who; portrait(PEOPLE[by].portrait, PEOPLE[by].name); }
+    $('speech').textContent = mine ? line.slice(angry ? 3 : 2) : line.startsWith('@') ? line.slice(line.indexOf(' ') + 1) : line;
     next.classList.add('on'); next.textContent = queue.length ? 'Continuer' : last; next.onclick = step;
     other.textContent = 'Plus tard'; other.onclick = close; other.classList.toggle('hidden', last !== 'Accepter');
   };
@@ -490,7 +505,7 @@ function renderForge(note = '') {
     };
   };
   const heat = item.temper || 0;
-  if (heat < MAX_TEMPER) { const g = temperGain(item); action('temper', `Attiser (${STAT_LABELS[g.key](g.amount)})`, TEMPER_COST[heat], () => { temper(item); progress('temper'); return `${titleOf(item)} rougeoie.`; }); }
+  if (heat < MAX_TEMPER) { const g = temperGain(item); action('temper', `Attiser (${STAT_LABELS[g.key](g.amount)})`, Math.max(1, TEMPER_COST[heat] - (vowOf(character)?.cheapTemper || 0)), () => { temper(item); progress('temper'); return `${titleOf(item)} rougeoie.`; }); }
   else add('div', 'Attisé au maximum.', 'sub');
   if (character.bossKills >= UNLOCK.recast && (item.quality === 'magique' || item.quality === 'rare')) {
     action('recast', heat ? 'Refondre (perd son attisage)' : 'Refondre ses propriétés', recastCost(item), () => { from[selected.key] = recast(item, character.level); return 'Le métal a pris une autre forme.'; }, true);
@@ -728,7 +743,7 @@ function closeInventory() { $('inventoryOverlay').classList.add('hidden'); }
 /* ---------- Fiche du héros ---------- */
 function renderHero() {
   const d = derive(character);
-  $('heroStats').textContent = `Dégâts ${d.damage} · Critique ${d.critical} % · Vitesse +${d.haste} % · Défense ${d.defense} · Vie ${d.maxHp} · Mana ${d.maxMana}`;
+  $('heroStats').textContent = `Dégâts ${d.damage} · Critique ${d.critical} % · Vitesse +${d.haste} % · Défense ${d.defense} · Vie ${d.maxHp} · Mana ${d.maxMana}${vowOf(character) ? ` · ${vowOf(character).name} : ${vowOf(character).text}` : ''}`;
   $('attrTitle').textContent = `Attributs — ${character.attributePoints} à répartir`;
   $('skillTitle').textContent = `Compétences — ${character.skillPoints} à répartir`;
   $('attributes').replaceChildren(...Object.entries(attributesOf(character)).map(([id, a]) => {
@@ -934,7 +949,7 @@ function updateGrief() {
   put('griefOn', on, v => $('griefBox').classList.toggle('hidden', !v));
   if (!on) return;
   put('rage', rage > 0, v => $('griefBox').classList.toggle('rage', v));
-  put('grief', `${Math.round(rage > 0 ? rage / 8 * 100 : grief)}%`, v => { $('griefbar').style.width = v; });
+  put('grief', `${Math.round(rage > 0 ? rage / (glass.me.rageFull || 8) * 100 : grief)}%`, v => { $('griefbar').style.width = v; });
   player.rage = rage; player.grief = grief;
 }
 

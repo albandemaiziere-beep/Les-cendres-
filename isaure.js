@@ -1,6 +1,8 @@
 // La voix d'Isaure : ses versions des dialogues, ses réactions au registre, l'aveu d'Ilse.
 // Une ligne qui commence par « — » est dite par elle ; par « —! », avec colère.
 // { choice: [[libellé, clé, lignes], …] } propose deux réponses. La clé est gardée dans character.choices.
+import { BARBARE, barbareChat, barbareEpilogue } from './choix.js';
+
 export const ISAURE = {
   route: {
     offer: ['Tu es réveillée. Bien. Ne bouge pas trop vite, il y a du verre partout autour de toi. On a cru que c’était de la glace.',
@@ -46,17 +48,19 @@ export const ISAURE = {
       '—! Elle guidait les bateaux. Chaque nuit. C’était tout ce qui restait d’elle.', 'Je sais. Fais ce que tu as à faire.',
       { choice: [
         ['Laisser parler la colère', 'colere', ['—! Je voudrais que ce feu s’éteigne. Je voudrais que tu saches ce que c’est, le noir.', 'Je le sais un peu. Pas comme toi.', '—! Ne me garde plus de place.',
-          'Je la garderai quand même. Tu ne seras pas obligée de t’y asseoir.']],
-        ['S’asseoir près d’elle', 'pardon', ['— Tu avais promis, et tu n’as pas pu attendre.', 'Non.', '— Aube non plus n’attendait jamais. Pousse-toi un peu.', 'Il y a de la place. Il y en a toujours eu.']]
+          'Je la garderai quand même. Moi, j’irai plus loin. Tu n’auras pas à me voir.'], 'Ilse s’éloigne du feu, et le camp se refroidit. Votre colère dure 3 s de plus.'],
+        ['S’asseoir près d’elle', 'pardon', ['— Tu avais promis, et tu n’as pas pu attendre.', 'Non.', '— Aube non plus n’attendait jamais. Pousse-toi un peu.', 'Il y a de la place. Il y en a toujours eu.'], 'Ilse reste près de vous. +15 % de vie, et votre Peau de verre protège encore à moitié en colère.']
       ] },
       'Si mon père s’éteint pour de bon, notre feu s’éteint aussi. Alors on ne le tue pas. On l’endort, nuit après nuit, jusqu’à ce que je trouve comment refondre cette cloche.',
       'Son battant manque. Quelqu’un l’a emporté du côté de la mer. Du côté de ton phare.']
   },
   sel: {
-    offer: ['J’ai trouvé qui a pris le battant. Maëlys, la gardienne du phare.', '— C’est elle qui allumait ma lentille, le soir. Elle disait bonsoir à Aube. Elle était la seule à savoir.',
+    offer: [{ if: 'colere', lines: ['Je sais que tu ne veux plus me voir. Je fais vite.'] }, { if: 'pardon', lines: ['Viens. J’ai gardé ta tasse au chaud.'] },
+      'J’ai trouvé qui a pris le battant. Maëlys, la gardienne du phare.', '— C’est elle qui allumait ma lentille, le soir. Elle disait bonsoir à Aube. Elle était la seule à savoir.',
       'La mer l’a gardée depuis. La route descend jusqu’à la Grève aux Épaves, je t’ai marqué le chemin.', 'Commence par te faire de la place. Là-bas, regarde qui protège qui avant de frapper.'],
     done: ['Tu sens le sel et la vase. Mets-toi près du feu.', '— On voit le phare, de la grève. Il est tout noir.',
-      'Avant, on le voyait même d’ici. Un point, puis rien, puis un point. Je comptais pour m’endormir. Je ne savais pas que c’était elle.']
+      'Avant, on le voyait même d’ici. Un point, puis rien, puis un point. Je comptais pour m’endormir. Je ne savais pas que c’était elle.',
+      { if: 'colere', lines: ['—! Maintenant, tu le sais.'] }, { if: 'pardon', lines: ['— Elle aurait aimé savoir que quelqu’un comptait.'] }]
   },
   bouee: {
     done: ['Un la bémol ? Je m’en doutais. Le moule avait pris l’humidité.', '— Elle sonne juste, pour quelqu’un qui attend.', 'Garde ce qu’elle t’a rendu. Moi, j’ai ce que je voulais.']
@@ -73,7 +77,11 @@ export const ISAURE = {
       'Rapporte le battant. Et dis-lui que la cloche va sonner.'],
     done: ['Il est plus lourd que dans mon souvenir. Regarde, là : mon prénom, à l’intérieur. Je l’avais gravé avec les autres.',
       '— J’ai trouvé autre chose. Dans sa lanterne, il restait un éclat de ma lentille.', 'Il est tiède.', '— Il y a encore un souffle dedans.',
-      'Isaure… Alors ce n’est pas seulement une cloche qu’on va refaire.', 'Tibalt prépare le moule. Il manque encore du bronze, et un endroit assez haut pour qu’on l’entende jusqu’à la mer.', '— J’en connais un. Il est tout noir, mais il est haut.', 'Demain. Ce soir, on a le battant. Assieds-toi.']
+      'Isaure… Alors ce n’est pas seulement une cloche qu’on va refaire.', 'Tibalt prépare le moule. Il manque encore du bronze, et un endroit assez haut pour qu’on l’entende jusqu’à la mer.', '— J’en connais un. Il est tout noir, mais il est haut.', { if: 'pardon', lines: ['Demain. Ce soir, on a le battant. Assieds-toi.', '— Elle aimait les histoires, le soir. Je vais lui raconter la tienne.'] },
+      { if: 'colere', lines: ['Demain, alors. Ce soir, je vous laisse le feu, à toutes les deux.', { choice: [
+        ['Reprendre sa place', 'retour', ['— Attends. Elle est encore libre, cette place ?', 'Elle n’a jamais été à quelqu’un d’autre.', '— Je suis encore en colère.', 'Je sais. Assieds-toi en colère, si tu veux.'], 'Ilse revient près du feu, et le camp se réchauffe.'],
+        ['Rester debout', 'seule', ['—! Je referai cette cloche. Pas pour toi. Pour elle.', 'Ça me suffit. Bonne nuit, Isaure.'], 'Ilse reste à l’écart. Votre colère demeure.']
+      ] }] }]
   }
 };
 
@@ -97,15 +105,25 @@ const AFTER = {
 const EPILOGUE = 'Tibalt cherche du bronze, et toi, tu regardes la mer. On rallumera ton phare. En attendant, garde bien cet éclat au chaud. Doucement, si tu peux.';
 export const BOSS_WORDS = { fondeur: 'Orvain tourne la tête : « Ce pas qui tinte… Isaure ? »', gardienne: 'Maëlys lève sa lanterne : « Bonsoir, Aube. »' };
 
-const named = (lines, name) => lines.map(l => typeof l === 'string' ? l.replaceAll('Isaure', name) : { choice: l.choice.map(([label, key, more]) => [label, key, named(more, name)]) });
+const named = (lines, name) => lines.map(l => typeof l === 'string' ? l.replaceAll('Isaure', name) : { choice: l.choice.map(([label, key, more, hint]) => [label, key, named(more, name), hint]) });
+// Ne garde que les répliques qui suivent la réponse donnée à l'aveu.
+const settle = (lines, key) => lines.flatMap(l => l.if ? l.if === key ? l.lines : [] : [l]);
 export const isaureName = character => character.name || 'Isaure';
 // Répliques d'une quête pour ce héros. kind : offer, idle ou done.
 export function linesFor(character, quest, kind) {
-  const own = character.class === 'souffleuse' && ISAURE[quest.id]?.[kind];
-  return own ? named(own, isaureName(character)) : [quest[kind]].flat();
+  const glass = character.class === 'souffleuse', own = (glass ? ISAURE : BARBARE)[quest.id]?.[kind];
+  const lines = settle(own || [quest[kind]].flat(), character.choices.coulee);
+  return glass ? named(lines, isaureName(character)) : lines;
 }
 export function chatter(character, who, common) {
-  if (character.class !== 'souffleuse') return common;
-  return who === 'ilse' && character.choices?.coulee ? [...AFTER[character.choices.coulee], ...SMALL_TALK.ilse] : SMALL_TALK[who] || common;
+  const key = character.choices.coulee;
+  if (character.class !== 'souffleuse') return barbareChat(key, who) || common;
+  if (who === 'ilse' && character.choices.gardienne === 'retour') return ['Tu es encore en colère, ce soir ? … Un peu moins ? Bon. Je prends.', ...AFTER.pardon];
+  return who === 'ilse' && key ? AFTER[key] : SMALL_TALK[who] || common;
 }
-export const epilogue = (character, common) => character.class === 'souffleuse' ? EPILOGUE : common;
+// Une fois l'histoire finie, Isaure peut encore revenir vers Ilse.
+export const makePeace = character => named(['Tu es encore là. Tu n’es pas obligée de dire quelque chose.', ISAURE.gardienne.done.at(-1).lines.at(-1)], isaureName(character));
+export function epilogue(character, common) {
+  if (character.class !== 'souffleuse') return barbareEpilogue(character.choices.coulee) || common;
+  return character.choices.coulee === 'colere' && character.choices.gardienne !== 'retour' ? 'Je ne m’approche pas, c’est promis. Tibalt cherche du bronze. Quand le moule sera prêt, je te le ferai dire. Garde bien cet éclat au chaud.' : EPILOGUE;
+}

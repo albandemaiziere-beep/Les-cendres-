@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.7
+# Les Cendres — Version 1.8
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -33,6 +33,7 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `essai.js` : mode test, activable dans « Réglages » ; il utilise une copie du héros.
 - `classes.js` : liste des classes.
 - `conseil.js` : répartition conseillée des points, par classe.
+- `choix.js` : choix de l'histoire et leurs conséquences.
 - `isaure.js` : dialogues d'Isaure.
 - `verre.js` : la Souffleuse de verre.
 - `visee.js` : choix de l'ennemi visé et zones touchées.
@@ -44,6 +45,14 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.8
+
+- L'aveu d'Ilse propose un vrai choix aux deux héros. La réponse change la suite des dialogues, la place des habitants au camp et donne un serment, avantage durable.
+  - Barbare : garder son secret (potions 30 % plus efficaces) ou tout dire à Tibalt (attiser coûte une larme de moins).
+  - Isaure : laisser parler la colère (elle dure 3 s de plus, le camp se refroidit) ou s'asseoir près d'Ilse (+15 % de vie, Peau de verre à moitié active en colère).
+- Isaure en colère peut revenir vers Ilse à la fin de l'histoire.
+- Un héros déjà plus avancé retrouve cette scène en parlant à Ilse.
 
 ## Nouveautés 1.7
 

@@ -52,15 +52,16 @@ export function createGlass(g) {
     if (me.rage > 0 || !active()) return;
     me.grief = Math.min(100, me.grief + amount);
     if (me.grief < 100) return;
-    me.rage = GLASS.rage; me.tears = 0; ring(g.player, 130, 0.6); g.play('colere'); g.say('Ses larmes s’embrasent : la colère !');
+    me.rage = me.rageFull = GLASS.rage + derive(g.character).rageTime; me.tears = 0; ring(g.player, 130, 0.6); g.play('colere'); g.say('Ses larmes s’embrasent : la colère !');
     for (const e of near(g.player, 110)) { hit(e, 0.6); addGlass(e, 1); }
   }
   // Part d'un coup payée en mana. Renvoie ce qui touche vraiment la vie.
   function absorb(damage) {
     const rank = g.character.skills.peau || 0;
     let left = damage;
-    if (rank && !(me.rage > 0) && me.skin <= 0) {
-      const s = skillAt('peau', rank), want = damage * s.share, cost = me.skinFree > 0 ? 0 : 0.7;
+    const d = derive(g.character), raging = me.rage > 0;
+    if (rank && (!raging || d.calmSkin) && me.skin <= 0) {
+      const s = skillAt('peau', rank), want = damage * s.share * (raging ? 0.5 : 1), cost = me.skinFree > 0 ? 0 : 0.7;
       const taken = cost ? Math.min(want, g.player.mana / cost) : want;
       g.player.mana -= taken * cost; left -= taken;
       if (taken < want) { // plus de mana : la peau casse

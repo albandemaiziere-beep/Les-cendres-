@@ -89,7 +89,7 @@ Branche Souffle (enchantement)
 
 - Dialogues propres à chacune des dix quêtes, réactions au registre, mots d'Orvain et de Maëlys quand ils la reconnaissent.
 - Pourquoi le verre et le bronze se sont brisés ensemble : ils venaient du même four et de la même braise.
-- L'aveu d'Ilse, à la sixième quête : laisser parler la colère, ou s'asseoir près d'elle. La réponse est gardée et change ce qu'Ilse dit ensuite. Elle ne change pas encore la suite de l'histoire.
+- L'aveu d'Ilse, à la sixième quête : laisser parler la colère, ou s'asseoir près d'elle. La réponse change les scènes suivantes, le camp et le serment du héros (voir `choix.js`).
 - Dans la lanterne de Maëlys, un éclat de la lentille garde un reste du souffle d'Aube. Isaure propose le phare pour y suspendre la cloche.
 
 ## À trancher

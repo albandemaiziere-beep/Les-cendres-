@@ -1,6 +1,7 @@
 import { SLOTS, baseOf } from './items.js';
 import { attributesOf, freshBuild, skillAt } from './skills.js';
 import { CLASSES, classOf } from './classes.js';
+import { vowOf } from './choix.js';
 
 export const SAVE_KEY = 'les-cendres-character-v02';
 export const OLD_SAVE_KEY = 'les-cendres-character-v01';
@@ -32,10 +33,11 @@ export function derive(character) {
   const worn = Object.values(character.equipment).filter(Boolean);
   const sum = key => worn.reduce((total, item) => total + (item[key] || 0), 0)
     + Object.entries(character.attributes).reduce((total, [id, points]) => total + points * (attributes[id]?.[key] || 0), 0);
+  const vow = vowOf(character) || {};
   const armorRank = character.skills.scorie || 0;
   return {
     damage: Math.round(character.baseDamage + (character.level - 1) * 2 + sum('damage')),
-    maxHp: character.baseHp + (character.level - 1) * own.hpLevel + sum('hp'),
+    maxHp: Math.round((character.baseHp + (character.level - 1) * own.hpLevel + sum('hp')) * (1 + (vow.life || 0) / 100)),
     maxMana: own.mana + (character.level - 1) * own.manaLevel + sum('mana'),
     manaRegen: own.regen + sum('manaRegen'),
     critical: Math.min(50, 8 + sum('critical')),
@@ -43,7 +45,7 @@ export function derive(character) {
     haste: sum('haste'),
     leech: sum('leech'),
     speed: Math.min(40, sum('speed')), skill: sum('skill'), thorns: sum('thorns'), find: sum('find'), bash: Math.min(40, sum('bash')),
-    potion: sum('potion'), killHeal: sum('killHeal'), bossDamage: sum('bossDamage'), fireDeath: sum('fireDeath'),
+    potion: sum('potion') + (vow.potion || 0), rageTime: vow.rageTime || 0, calmSkin: !!vow.calmSkin, killHeal: sum('killHeal'), bossDamage: sum('bossDamage'), fireDeath: sum('fireDeath'),
     braiseSplash: sum('braiseSplash'), secondWind: sum('secondWind'), dashFire: sum('dashFire') > 0, twinCircle: sum('twinCircle') > 0, breathFree: sum('breathFree') > 0,
     tripleDrop: sum('tripleDrop') > 0, crackSkin: sum('crackSkin') > 0, dawn: sum('dawn') > 0, glassTrail: sum('glassTrail') > 0, twinBubble: sum('twinBubble') > 0, longMirror: sum('longMirror') > 0,
     twinWave: sum('twinWave') > 0, dashHaste: Math.min(70, sum('dashHaste')), ramBane: sum('ramBane') > 0
