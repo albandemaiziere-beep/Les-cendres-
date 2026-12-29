@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.0
+# Les Cendres — Version 1.1
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -30,6 +30,7 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `forge.js` : le Creuset.
 - `audio.js`, `sons.mp3`, `sons.json` : bruitages, ambiances et musique générative.
 - `outils/` : sources des figurines (`s.c`) et des sons (`sons.py`), inutiles pour jouer.
+- `essai.js` : mode test, activable dans « Son et image » ; il utilise une copie du héros.
 - `skills.js` : attributs, compétences et leur équilibrage.
 - `camp.js` : campement, prix, stock de la marchande.
 - `dungeon.js` : génération de la Fonderie engloutie.
@@ -38,6 +39,15 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.1
+- Matières refaites sur toutes les figurines et tous les décors : tissage, rouille, bois veiné, pierre fendue, boue.
+- Six sols redessinés, avec taches, herbes, os, gravats, coquillages et bougies semés au hasard.
+- Éclairage dynamique (`lumiere.js`) : chaque source éclaire la scène, les murs arrêtent la torche.
+- Réglage des graphismes : auto, élevés ou légers.
+- Joystick à gauche ou à droite, au choix dans « Son et image ».
+- Mode test : téléportation, niveaux, quêtes, butin, monstres et compteur d'images.
+- Course du héros refaite : foulée longue, même vitesse, bruit de pas calé sur chaque appui.
 
 ## Nouveautés 1.0
 - Grève aux Épaves : nouvelle région, ouverte après la quête « La dernière coulée ».

@@ -5,7 +5,7 @@ try { Object.assign(volume, JSON.parse(localStorage.getItem(STORE) || '{}')); } 
 
 const FIXED = new Set(['rare', 'unique', 'niveau', 'quete', 'corde', 'archet', 'choeur', 'enclume', 'fusion', 'fusionRate']);
 const LOUD = {
-  pasTerre: 0.24, pasPierre: 0.24, elan: 0.34, elanLourd: 0.45, toucher: 0.3, or: 0.45, vendre: 0.5, belement: 0.6, gargouillis: 0.42, pinces: 0.36, plainte: 0.42, corne: 1, mortGardienne: 1, fusion: 1, vague: 0.7, cliquetis: 0.3, ronflement: 0.35,
+  pasTerre: 0.26, pasPierre: 0.2, elan: 0.34, elanLourd: 0.45, toucher: 0.3, or: 0.45, vendre: 0.5, belement: 0.6, gargouillis: 0.42, pinces: 0.36, plainte: 0.42, corne: 1, mortGardienne: 1, fusion: 1, vague: 0.7, cliquetis: 0.3, ronflement: 0.35,
   grondement: 0.45, murmure: 0.4, sansMana: 0.45, blesse: 0.65, objet: 0.55, boire: 0.6, page: 0.6, critique: 0.85, fracas: 1, unique: 1, rugissement: 1, mortFondeur: 1
 };
 const LOOPS = { camp: ['feu', 0.4], landes: ['vent', 0.34], greve: ['mer', 0.42], cale: ['cale', 0.5], donjon: ['fonderie', 0.5], boss: ['fonderie', 0.55] };
