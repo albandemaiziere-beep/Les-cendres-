@@ -1,6 +1,7 @@
 // Les choix de l'histoire et ce qu'ils changent : dialogues, place de chacun au camp, serment du héros.
 // Lignes : « — » le héros, « —! » le héros en colère, « @tibalt » un autre habitant.
 // { choice: [[libellé, clé, lignes, conséquence], …] } et { if: clé, lines } selon la réponse donnée à l'aveu.
+import { passed } from './quetes.js';
 export const BARBARE = {
   coulee: {
     done: ['Il chauffe. Alors il faut que je te dise : la cloche s’est fêlée parce que j’ai sonné trop tôt. Je suis sa fille.',
@@ -28,8 +29,8 @@ export const BARBARE = {
   }
 };
 const EPILOGUES = {
-  secret: 'J’ai tout dit à Tibalt. Il a hoché la tête, et il m’a demandé si je voulais de la soupe. Il cherche du bronze, et moi une hauteur. Endors ceux qui veillent encore. Doucement, si tu peux.',
-  verite: 'Tibalt cherche du bronze, je cherche une hauteur, et on se dispute sur la taille du moule. Ça faisait longtemps que ce camp n’avait pas été aussi bruyant. Merci.'
+  secret: 'J’ai fini par tout dire à Tibalt. Il a hoché la tête, et il m’a demandé si je voulais de la soupe. Maintenant il construit un bateau. L’autre feu répond toutes les nuits. Il faudra bien y aller.',
+  verite: 'Tibalt construit un bateau, je recompte ses clous, et on se dispute sur la voile. L’autre feu répond toutes les nuits. Il faudra bien y aller. Tous ensemble, cette fois.'
 };
 const CHAT = {
   secret: { ilse: ['Tu gardes bien les secrets. C’est rare, chez les gens qui crient en frappant.', 'Le feu tient. Toi aussi. C’est une bonne soirée.'] },
@@ -50,7 +51,7 @@ export const vowOf = character => VOWS[character.choices?.coulee] || null;
 export const moodOf = character => { const c = character.choices || {}; return c.coulee === 'colere' && c.gardienne !== 'retour' ? 'froid' : c.coulee || ''; };
 export const SEATS = { ilse: { '': [40, -44], froid: [172, -84], pardon: [30, -34], verite: [18, -50] }, tibalt: { '': [146, -14], verite: [66, -14] } };
 // L'aveu a eu lieu avant que ce choix n'existe : Ilse y revient.
-export const owesTalk = character => character.quest.index > 5 && !character.choices.coulee;
+export const owesTalk = character => passed(character, 'coulee') && !character.choices.coulee;
 export function lateScene(lines) {
   const at = lines.findIndex(l => l.choice);
   return ['Attends. Il faut qu’on reparle de la cloche. De ce que je t’ai avoué, le soir où le Creuset a chauffé.', ...lines.slice(Math.max(0, at - 3), at + 1), 'Voilà. Au moins, c’est dit. Reprends ta route, on a encore du travail.'];

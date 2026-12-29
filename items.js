@@ -137,9 +137,14 @@ export const STAT_LABELS = {
 export const TYPE_LABELS = { weapon: 'Arme', armor: 'Armure', helm: 'Casque', boots: 'Bottes', ring: 'Anneau', ring2: 'Anneau', amulet: 'Amulette' };
 export const SLOTS = ['weapon', 'armor', 'helm', 'boots', 'ring', 'ring2', 'amulet'];
 
-const CATALOG = [...BASES, ...UNIQUES, ...ESSENTIALS, ...CANES, ...CANE_UNIQUES, ...TEARS];
+// Trouvés au Phare noir.
+const LATE_UNIQUES = [
+  { name: 'Capuchon de Corvin', power: 'killHeal', type: 'helm', look: 4, min: 8, defense: 7, critical: 7, speed: 6, killHeal: 5 },
+  { name: 'Première Note', power: 'skill', type: 'amulet', min: 9, skill: 22, hp: 35, manaRegen: 2, find: 10 }
+];
+const CATALOG = [...BASES, ...UNIQUES, ...ESSENTIALS, ...CANES, ...CANE_UNIQUES, ...TEARS, ...LATE_UNIQUES];
 const byName = new Map(CATALOG.map((entry, icon) => [entry.name, { ...entry, icon }]));
-BASES.push(...CANES); UNIQUES.push(...CANE_UNIQUES); ESSENTIALS.push(...TEARS); // après le numéro des icônes
+BASES.push(...CANES); UNIQUES.push(...CANE_UNIQUES, ...LATE_UNIQUES); ESSENTIALS.push(...TEARS); // après le numéro des icônes
 for (const list of [BASES, UNIQUES]) for (const entry of list) if (entry.type === 'weapon') entry.class ||= 'barbare';
 
 // Le butin s'adapte au héros en jeu : chacun trouve les armes et les Essentiels de sa classe.
@@ -170,7 +175,7 @@ export function makeEssential(type, random = Math.random) {
 export function rollItem(level, random, luck = 0, find = 0, forced = null) {
   luck = Number(luck);
   if (!forced && random() < (0.007 + luck * 0.035) * (1 + find / 100)) {
-    const pool = uniquesFor().filter(u => u.min <= level + 1 && u.name !== 'Bandeau d’Orvain');
+    const pool = uniquesFor().filter(u => u.min <= level + 1 && !['Bandeau d’Orvain', 'Première Note', 'Capuchon de Corvin'].includes(u.name));
     if (pool.length) return makeUnique(pool[Math.floor(random() * pool.length)].name, random);
   }
   // Le type d'abord, puis une base plutôt proche du niveau.

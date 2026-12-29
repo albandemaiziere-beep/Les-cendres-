@@ -3,17 +3,18 @@
 import { CELL, isFloor, isSeen, isVisible } from './grid.js';
 
 // Lumière ambiante de chaque lieu (ce que l'on voit sans aucune source).
-const AMBIENT = { camp: [104, 88, 92], campFroid: [48, 60, 104], landes: [94, 102, 126], greve: [108, 124, 134], donjon: [30, 29, 40], cale: [36, 33, 36] };
+const AMBIENT = { camp: [104, 88, 92], campFroid: [48, 60, 104], landes: [94, 102, 126], greve: [108, 124, 134], donjon: [30, 29, 40], cale: [36, 33, 36], ile: [84, 98, 122], phare: [30, 32, 44] };
 const TORCH = [255, 214, 160], FIRE = [255, 146, 62], EMBER = [255, 104, 34], SEA = [150, 235, 215], CANDLE = [255, 188, 104];
-const zoneOf = w => w.camp ? w.cold ? 'campFroid' : 'camp' : w.region === 'cote' ? (w.grid ? 'cale' : 'greve') : w.grid ? 'donjon' : 'landes';
+const zoneOf = w => w.camp ? w.cold ? 'campFroid' : 'camp' : w.region === 'ile' ? (w.grid ? 'phare' : 'ile') : w.region === 'cote' ? (w.grid ? 'cale' : 'greve') : w.grid ? 'donjon' : 'landes';
 
 // type : [couleur, rayon, hauteur, force, étincelles]
 const SOURCES = {
   fire: [FIRE, 330, 14, 1.15, 9], crucible: [FIRE, 170, 24, 0.8, 4], pillar: [EMBER, 95, 34, 0.55, 0],
-  brasero: [FIRE, 235, 30, 1, 6], bougies: [CANDLE, 120, 10, 0.75, 0], creuset: [FIRE, 150, 20, 0.8, 3]
+  brasero: [FIRE, 235, 30, 1, 6], bougies: [CANDLE, 120, 10, 0.75, 0], barque: [SEA, 110, 24, 0.5, 0], cloche: [CANDLE, 200, 36, 0.8, 0], creuset: [FIRE, 150, 20, 0.8, 3]
 };
 const PLACES = {
   merchant: [CANDLE, 105, 16, 0.7], gate: [CANDLE, 190, 40, 0.8], crucible: [FIRE, 170, 20, 0.9], page: [CANDLE, 85, 18, 0.7],
+  bronze: [EMBER, 130, 20, 0.8], tear: [SEA, 110, 18, 0.9], bottle: [SEA, 60, 8, 0.5], name: [CANDLE, 75, 14, 0.5], lure: [CANDLE, 190, 30, 0.9], belfry: [CANDLE, 210, 36, 0.9], shrine: [SEA, 130, 30, 0.75], captive: [CANDLE, 90, 14, 0.6],
   breach: [EMBER, 200, 34, 1], buoy: [SEA, 140, 46, 0.7]
 };
 
@@ -76,7 +77,9 @@ function collect(world, player, project, w, h) {
     list.push({ x: p.x, y: p.y - lift, color, r: r * flicker, k: k * flicker });
   };
   for (const s of [...world.scenery, ...(world.deco || [])]) if (SOURCES[s.type] && isSeen(world, s)) put(s, SOURCES[s.type], s.x);
-  for (const p of world.places) if (isSeen(world, p) && !p.opened) { if (p.art) put(p, [SEA, 170, 30, 0.75]); else if (PLACES[p.kind]) put(p, PLACES[p.kind], p.x); }
+  for (const p of world.places) if (isSeen(world, p) && !p.opened) { const own = PLACES[p.what || p.kind]; if (own) put(p, own, p.x); else if (p.art && !p.dark) put(p, [SEA, 170, 30, 0.75]); }
+  for (const o of world.pools || []) put(o, [FIRE, 130, 8, 0.9 * Math.min(1, o.left)], o.x);
+  if (world.dawn && world.tower) put(world.tower, [CANDLE, 420, 150, 1.2 * world.dawn]);
   for (const s of world.shots) if (!s.harpoon && isVisible(world, s)) put(s, [FIRE, 100, 16, 0.9]);
   for (const b of world.bolts || []) put(b, [FIRE, b.big ? 110 : 70, 22, 0.8]);
   for (let i = 0; i < (world.mists || []).length; i += 3) put(world.mists[i], [EMBER, 120, 14, 0.55 * Math.min(1, world.mists[i].left)]);
@@ -90,6 +93,7 @@ function collect(world, player, project, w, h) {
   for (const e of world.enemies) if (e.alive && isVisible(world, e)) {
     if (e.burn > 0) put(e, [FIRE, 105, 18, 0.8], e.x);
     if (e.vitrified > 0 || e.bubble > 0) put(e, [SEA, 70, 20, 0.55], e.x);
+    if (e.type === 'naufrageur') put(e, [SEA, 80, 22, 0.55]); else if (e.type === 'eteigneur') put(e, [EMBER, 70, 40, 0.4]);
     if (e.type === 'souffleur') put(e, [EMBER, 75, 26, 0.6]); else if (e.type === 'gangue') put(e, [EMBER, 65, 20, 0.5]);
     else if (e.type === 'fondeur') put(e, [FIRE, e.open > 0 ? 260 : 120, 40, e.open > 0 ? 1.3 : 0.6]); else if (e.type === 'gardienne') put(e, [SEA, e.open > 0 ? 260 : 150, 80, e.open > 0 ? 1.2 : 0.7]);
   }
@@ -103,11 +107,11 @@ export function drawLight(ctx, w, h, world, player, project, quality) {
   const scale = quality ? 0.34 : 0.2, mw = Math.ceil(w * scale), mh = Math.ceil(h * scale);
   if (map.width !== mw || map.height !== mh) { map.width = mw; map.height = mh; }
   const zone = zoneOf(world), lights = collect(world, player, project, w, h), t = performance.now() / 1000;
-  lm.globalCompositeOperation = 'source-over'; lm.globalAlpha = 1; lm.fillStyle = `rgb(${AMBIENT[zone].join()})`; lm.fillRect(0, 0, mw, mh);
+  lm.globalCompositeOperation = 'source-over'; lm.globalAlpha = 1; lm.fillStyle = `rgb(${AMBIENT[zone].map((v, i) => Math.min(255, Math.round(v * (world.night > 0 ? 0.35 : 1) + (world.dawn || 0) * [80, 62, 34][i]))).join()})`; lm.fillRect(0, 0, mw, mh);
   lm.globalCompositeOperation = 'lighter';
 
   const flicker = 1 + 0.025 * Math.sin(t * 8.3) + 0.02 * Math.sin(t * 19.7), hero = project(player);
-  const torch = { x: hero.x, y: hero.y - 14, color: TORCH, r: (world.camp ? 230 : world.grid ? 440 : 400) * flicker };
+  const torch = { x: hero.x, y: hero.y - 14, color: TORCH, r: (world.camp ? 230 : world.night > 0 ? 210 : world.grid ? 440 : 400) * flicker };
   if (world.grid) {
     // On remplit la forme avec un dégradé au lieu de découper l'image (clip) : bien plus léger sur iPhone.
     lm.beginPath();
@@ -156,10 +160,11 @@ const SCATTER = {
   landes: { herbe0: 130, herbe1: 34, os: 16, gravats: 26, racines: 14, champignons: 14, bougies: 5 },
   greve: { coquilles: 64, herbe1: 34, os: 18, gravats: 20, bougies: 4 },
   camp: { herbe0: 24, gravats: 6, bougies: 5 },
+  ile: { bruyere: 60, gravats: 30, coquilles: 34, herbe1: 24, os: 12 }, phare: { gravats: 26, coquilles: 14, os: 14, bougies: 18, herbe1: 6 },
   donjon: { gravats: 46, os: 24, bougies: 20 }, cale: { gravats: 12, coquilles: 30, os: 14, bougies: 16, herbe1: 12 }
 };
 // k : numéro de la tache (boue, mousse, suie, humidité, sable, rouille)
-const STAINS = { landes: [0, 1, 0, 3], greve: [3, 4, 0], camp: [0, 2, 0], donjon: [2, 3, 2, 5], cale: [3, 0, 1, 2] };
+const STAINS = { landes: [0, 1, 0, 3], greve: [3, 4, 0], camp: [0, 2, 0], donjon: [2, 3, 2, 5], cale: [3, 0, 1, 2], ile: [3, 1, 2], phare: [2, 3, 5] };
 export function decorate(world) {
   if (world.deco) return;
   const zone = world.camp ? 'camp' : zoneOf(world), random = Math.random, solid = [...world.scenery, ...world.places];
@@ -181,6 +186,6 @@ export function decorate(world) {
   for (let n = 0; n < total; n++) { const p = point(false); world.stains.push({ ...p, k: kinds[n % kinds.length], size: world.grid ? 45 + random() * 60 : 70 + random() * 105, flip: random() < 0.5 }); }
   // Des braseros pour rythmer les lieux sombres et le camp.
   const fires = world.camp ? [{ x: 92, y: -205 }, { x: -112, y: -172 }, { x: 178, y: 122 }, { x: -168, y: 148 }] : [];
-  if (world.grid) for (let n = 0; n < 7; n++) { const p = point(false); if (solid.every(s => Math.hypot(s.x - p.x, s.y - p.y) > 90) && fires.every(s => Math.hypot(s.x - p.x, s.y - p.y) > 260) && isFloor(world, p.x + 40, p.y) && isFloor(world, p.x - 40, p.y) && isFloor(world, p.x, p.y + 40) && isFloor(world, p.x, p.y - 40)) fires.push(p); }
+  if (world.grid && !world.braziers) for (let n = 0; n < 7; n++) { const p = point(false); if (solid.every(s => Math.hypot(s.x - p.x, s.y - p.y) > 90) && fires.every(s => Math.hypot(s.x - p.x, s.y - p.y) > 260) && isFloor(world, p.x + 40, p.y) && isFloor(world, p.x - 40, p.y) && isFloor(world, p.x, p.y + 40) && isFloor(world, p.x, p.y - 40)) fires.push(p); }
   for (const p of fires) world.scenery.push({ ...p, type: 'brasero', radius: 8, size: 1 });
 }

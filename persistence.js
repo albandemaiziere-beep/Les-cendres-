@@ -1,5 +1,6 @@
 import {STASH_SIZE} from './camp.js';
 import {freshBuild} from './skills.js';
+import {migrate,chaptersDone} from './quetes.js';
 import {SAVE_KEY,OLD_SAVE_KEY,freshCharacter,freshHero,BAG_SIZE,BAG_MAX} from './data.js';
 const TEST_FLAG='les-cendres-essai-v1',HEROES_KEY='les-cendres-heros-v1';
 export const MAX_HEROES=6;
@@ -16,7 +17,7 @@ let roster=readRoster();
 const saveRoster=()=>{try{localStorage.setItem(HEROES_KEY,JSON.stringify(roster));return true}catch{return false}};
 export const heroes=()=>roster.ids.map(id=>{
   let c=null;try{c=JSON.parse(read(keyOf(id)))}catch{/* sauvegarde illisible */}
-  return {id,active:id===roster.active,name:c?.name||'',class:c?.class||'barbare',level:c?.level||1,gold:c?.gold||0,quest:c?.quest?.index||0};
+  return {id,active:id===roster.active,name:c?.name||'',class:c?.class||'barbare',level:c?.level||1,gold:c?.gold||0,quest:c?chaptersDone(normalize(c)):0,hard:!!c?.hard};
 });
 export function selectHero(id){if(!roster.ids.includes(id))return false;setTesting(false);roster.active=id;saveRoster();return true}
 // Crée un héros et le choisit. Renvoie false si la liste est pleine ou si rien ne peut être enregistré.
@@ -49,5 +50,5 @@ export function loadCharacter(){
   }catch(error){console.warn('Sauvegarde illisible : mise de côté.',error);try{localStorage.setItem(slot()+'-illisible',localStorage.getItem(slot()))}catch{/* rien à faire */}}
   return normalize(freshCharacter());
 }
-function normalize(c){const base=freshCharacter();const build=c.attributes&&c.skills?{}:freshBuild(c.level||1);return {...base,...c,...build,deeds:c.deeds&&typeof c.deeds==='object'?c.deeds:{},inventory:Array.isArray(c.inventory)?Array.from({length:Math.min(BAG_MAX,Math.max(BAG_SIZE,c.inventory.length))},(_,i)=>c.inventory[i]||null):base.inventory,stash:Array.from({length:STASH_SIZE},(_,i)=>c.stash?.[i]||null),stock:Array.isArray(c.stock)?c.stock:null,quest:{...base.quest,...c.quest},found:Array.isArray(c.found)?c.found:[],equipment:{...base.equipment,...c.equipment}}}
+function normalize(c){c=migrate({...c});const base=freshCharacter();const build=c.attributes&&c.skills?{}:freshBuild(c.level||1);return {...base,...c,...build,deeds:c.deeds&&typeof c.deeds==='object'?c.deeds:{},inventory:Array.isArray(c.inventory)?Array.from({length:Math.min(BAG_MAX,Math.max(BAG_SIZE,c.inventory.length))},(_,i)=>c.inventory[i]||null):base.inventory,stash:Array.from({length:STASH_SIZE},(_,i)=>c.stash?.[i]||null),stock:Array.isArray(c.stock)?c.stock:null,quest:{...base.quest,...c.quest},sides:{...c.sides},missed:c.missed||[],boons:{...c.boons},trophies:c.trophies||[],names:c.names||[],acts:c.acts||[],found:Array.isArray(c.found)?c.found:[],equipment:{...base.equipment,...c.equipment}}}
 export function saveCharacter(character){try{localStorage.setItem(slot(),JSON.stringify(character));return true}catch(error){console.error('Échec de sauvegarde',error);return false}}

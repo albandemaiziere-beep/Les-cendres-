@@ -17,7 +17,8 @@ export function freshCharacter() {
     deeds: {}, // hauts faits, par événement de quête
     equipment: Object.fromEntries(SLOTS.map(slot => [slot, null])),
     stash: [], stock: null, bossKills: 0, found: [],
-    quest: { index: 0, state: 'offer', count: 0 }, pages: 0, tears: 0, crucible: false, essentialBonus: 0, keeperKills: 0,
+    quest: { index: 0, state: 'offer', count: 0 }, pages: 0, tears: 0, crucible: false, essentialBonus: 0, keeperKills: 0, snufferKills: 0,
+    sides: {}, missed: [], quests: 2, track: null, boons: {}, trophies: [], names: [], shards: 0, contracts: 0, contract: null, acts: [], hard: false,
     ...freshBuild()
   };
 }
@@ -27,13 +28,17 @@ export function freshHero(id, name = '') { const c = CLASSES[id] || CLASSES.barb
 
 export function xpToNext(level) { return 100 + level * 55; }
 
+// Bienfait passager d'un autel, partagé par tout le jeu.
+let boost = null;
+export const setBoost = stats => { boost = stats; };
 // Statistiques finales = personnage + attributs + compétences passives + équipement.
 export function derive(character) {
   const own = classOf(character), attributes = attributesOf(character);
   const worn = Object.values(character.equipment).filter(Boolean);
+  const vow = vowOf(character) || {}, extras = [...Object.values(character.boons || {}).map(b => b.stats), ...(boost ? [boost] : [])];
   const sum = key => worn.reduce((total, item) => total + (item[key] || 0), 0)
-    + Object.entries(character.attributes).reduce((total, [id, points]) => total + points * (attributes[id]?.[key] || 0), 0);
-  const vow = vowOf(character) || {};
+    + Object.entries(character.attributes).reduce((total, [id, points]) => total + points * (attributes[id]?.[key] || 0), 0)
+    + (extras.length ? extras.reduce((total, e) => total + (e[key] || 0), 0) : 0);
   const armorRank = character.skills.scorie || 0;
   return {
     damage: Math.round(character.baseDamage + (character.level - 1) * 2 + sum('damage')),

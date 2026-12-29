@@ -82,6 +82,38 @@ export const ISAURE = {
         ['Reprendre sa place', 'retour', ['— Attends. Elle est encore libre, cette place ?', 'Elle n’a jamais été à quelqu’un d’autre.', '— Je suis encore en colère.', 'Je sais. Assieds-toi en colère, si tu veux.'], 'Ilse revient près du feu, et le camp se réchauffe.'],
         ['Rester debout', 'seule', ['—! Je referai cette cloche. Pas pour toi. Pour elle.', 'Ça me suffit. Bonne nuit, Isaure.'], 'Ilse reste à l’écart. Votre colère demeure.']
       ] }] }]
+  },
+  feux: {
+    offer: ['Il y avait des braseros, le long de la route. Un tous les cent pas. On rentrait de l’un à l’autre, même par brouillard.', '— Trois. Je peux en rallumer trois.',
+      'Prends des braises dans ce seau. Les morts n’aiment pas ça : ils viendront voir. Laisse-les venir.', '— Ils viendront. C’est moi qu’ils trouveront.'],
+    done: ['Je les ai vus d’ici. Un, puis deux, puis trois.', '— Une lumière, ça ne sert qu’à ceux qui sont loin.', 'Alors quelqu’un, là-dehors, vient peut-être de changer de direction. Tiens, réchauffe-toi. Ce feu-là te connaît, maintenant.']
+  },
+  brune: {
+    done: ['Tu l’as vue. Elle a mangé ?', '— Elle a coupé le pain en deux. Elle m’a donné le plus gros morceau.', { if: 'brune:repos', lines: ['… Et elle a juré que c’était l’inverse.', '— Oui. Et puis elle a posé sa cloche.'] },
+      { if: 'brune:veille', lines: ['… Et elle a juré que c’était l’inverse.', '— Oui. Et puis elle a repris sa cloche. Pour prévenir, cette fois.'] }, 'Merci d’avoir porté le pain.']
+  },
+  bronze: {
+    done: ['Pose-les là. Doucement. Tu entends ? Ils se répondent encore.', '— Le verre fait ça aussi. Quand il a été cassé par le même coup.', 'Alors tu sais ce qu’il faut faire.', '— Chauffer plus doucement que la première fois. Et ne pas partir pendant que ça refroidit.',
+      'Je coule ce soir. Il reste à trouver où la pendre. Ilse dit qu’il n’y a qu’un endroit assez haut.', '— Je le connais.']
+  },
+  mousse: {
+    offer: ['Ton phare. C’est là qu’il faut la pendre. On l’entendra des landes jusqu’au large.', '— Il y avait un petit, là-bas. Perrin. Il jouait avec Aube.',
+      'Il avait la clé autour du cou. S’il est vivant, il est chez les naufrageurs. S’il est chez les naufrageurs, il a peur.', '— Il a toujours eu peur du noir. Aube lui prêtait sa lampe.', 'Alors vas-y. Et marche à sa vitesse.'],
+    done: ['Il est vivant ? Assis dans la cuisine du phare, à manger des biscuits ?', '— Il m’a demandé si Aube allait mieux.', '… Qu’est-ce que tu as dit ?', '— Qu’elle dormait. Et que j’allais rallumer sa lampe.', 'Laisse-moi une minute. … Bon. Il dit qu’il y a quelqu’un, tout en haut, qui n’aime pas la lumière.']
+  },
+  eteigneur: {
+    offer: ['Il s’appelle Corvin. Il éteignait les lampes à l’aube : c’était son métier, et il le faisait bien.', '— Il venait souffler la mienne, tous les matins. Il disait : « Bonne journée, petite. » Il ne savait pas à qui il parlait.',
+      'La nuit de la fêlure, tout s’est éteint d’un coup. Il a dormi pour la première fois depuis dix ans. Depuis, il s’assure que ça dure.', '—! Il dort dans sa chambre. Dans la lumière d’Aube.',
+      'Il souffle tout ce qui brille. Là-haut, il y a quatre braseros : rallume-les, encore et encore. C’est la lumière qui le blesse, pas toi.'],
+    done: ['On l’a vu d’ici. Une étincelle, tout en haut. Puis plus rien, puis encore une étincelle.', '— Avant de tomber, il a dit : « C’est déjà le matin ? »', 'Et toi ?', '— J’ai dit oui.', 'La cloche est prête. Tibalt l’a sortie du moule ce matin, et il n’a pas dit un mot de la journée. C’est bon signe.']
+  },
+  note: {
+    offer: ['Elle est là-bas. Perrin et Tibalt l’ont montée au pied du phare. Trois jours qu’elle refroidit. J’ai compté. Trois.', '— Je monterai l’éclat dans la lentille. S’il reste un souffle, il voudra voir la mer.',
+      'Quand elle sonnera, tout ce qui dort ici va se lever une dernière fois. Il faudra qu’elle sonne jusqu’au bout. Tiens-toi entre eux et elle. Prends des potions. Prends-en trop.'],
+    done: ['Tu l’as entendue, toi aussi ? Elle est un peu basse. Mon père aurait râlé une semaine. Et puis il l’aurait écoutée tous les soirs.', '@orvain … Petite ? C’est toi qui sonnes ?', 'C’est moi, papa. J’ai attendu trois jours, cette fois.',
+      '@orvain Alors la journée est finie. Dis aux ouvriers qu’ils peuvent rentrer. Et dis à Isaure que c’est du bon verre.', '— Regarde. Elle s’est rallumée.', 'Un point, puis rien, puis un point…', '— Elle respire. C’est tout petit. Mais elle respire.',
+      { if: 'note:ilse', lines: ['Tu m’as laissé la corde. Après tout ça, tu m’as laissé la corde.', '— Il fallait que ce soit toi. Sinon, ça n’aurait rien réparé.'] }, { if: 'note:heros', lines: ['Tu l’as sonnée si doucement.', '— On ne réveille pas un enfant en criant.'] },
+      'Et là-bas, derrière la mer. Tu le vois ?', '@tibalt Un autre feu. Il nous répond.', '— Ce n’est pas un feu. C’est du verre.', 'Alors repose-toi. Demain, il faudra aller voir qui tient l’autre bout de la nuit.']
   }
 };
 
@@ -102,17 +134,18 @@ const AFTER = {
   colere: ['Ta place est toujours là. Je ne dis rien. Je remets juste du bois.', 'Tu as le droit de ne pas me parler. Le feu fait déjà la conversation.'],
   pardon: ['Raconte-moi encore Aube. Juste un petit bout.', 'J’ai compté cette nuit. Un point, puis rien, puis un point. Ça marche toujours.']
 };
-const EPILOGUE = 'Tibalt cherche du bronze, et toi, tu regardes la mer. On rallumera ton phare. En attendant, garde bien cet éclat au chaud. Doucement, si tu peux.';
-export const BOSS_WORDS = { fondeur: 'Orvain tourne la tête : « Ce pas qui tinte… Isaure ? »', gardienne: 'Maëlys lève sa lanterne : « Bonsoir, Aube. »' };
+const EPILOGUE = 'Un point, puis rien, puis un point. Je m’endors avant vingt. Tibalt construit un bateau pour aller voir l’autre feu. Tu viendras ? Je crois qu’Aube aimerait savoir où va la lumière.';
+export const BOSS_WORDS = { eteigneur: 'Corvin lève son éteignoir : « Encore toi, petite lumière. Va te coucher. »', fondeur: 'Orvain tourne la tête : « Ce pas qui tinte… Isaure ? »', gardienne: 'Maëlys lève sa lanterne : « Bonsoir, Aube. »' };
 
 const named = (lines, name) => lines.map(l => typeof l === 'string' ? l.replaceAll('Isaure', name) : { choice: l.choice.map(([label, key, more, hint]) => [label, key, named(more, name), hint]) });
 // Ne garde que les répliques qui suivent la réponse donnée à l'aveu.
-const settle = (lines, key) => lines.flatMap(l => l.if ? l.if === key ? l.lines : [] : [l]);
+// « sujet:réponse » vise un autre choix que l'aveu.
+const settle = (lines, choices) => lines.flatMap(l => { if (!l.if) return [l]; const [topic, key] = l.if.includes(':') ? l.if.split(':') : ['coulee', l.if]; return choices[topic] === key ? l.lines : []; });
 export const isaureName = character => character.name || 'Isaure';
 // Répliques d'une quête pour ce héros. kind : offer, idle ou done.
 export function linesFor(character, quest, kind) {
   const glass = character.class === 'souffleuse', own = (glass ? ISAURE : BARBARE)[quest.id]?.[kind];
-  const lines = settle(own || [quest[kind]].flat(), character.choices.coulee);
+  const lines = settle(own || [quest[kind]].flat(), character.choices);
   return glass ? named(lines, isaureName(character)) : lines;
 }
 export function chatter(character, who, common) {
@@ -125,5 +158,5 @@ export function chatter(character, who, common) {
 export const makePeace = character => named(['Tu es encore là. Tu n’es pas obligée de dire quelque chose.', ISAURE.gardienne.done.at(-1).lines.at(-1)], isaureName(character));
 export function epilogue(character, common) {
   if (character.class !== 'souffleuse') return barbareEpilogue(character.choices.coulee) || common;
-  return character.choices.coulee === 'colere' && character.choices.gardienne !== 'retour' ? 'Je ne m’approche pas, c’est promis. Tibalt cherche du bronze. Quand le moule sera prêt, je te le ferai dire. Garde bien cet éclat au chaud.' : EPILOGUE;
+  return character.choices.coulee === 'colere' && character.choices.gardienne !== 'retour' ? 'Je ne m’approche pas, c’est promis. Elle s’est rallumée, tu as vu ? C’est tout ce que je voulais te dire. Tibalt construit un bateau. Il y aura de la place pour tout le monde, même loin l’une de l’autre.' : EPILOGUE;
 }

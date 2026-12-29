@@ -5,12 +5,13 @@ try { Object.assign(volume, JSON.parse(localStorage.getItem(STORE) || '{}')); } 
 
 const FIXED = new Set(['felure', 'colere', 'apaisement', 'rare', 'unique', 'niveau', 'quete', 'corde', 'archet', 'choeur', 'enclume', 'fusion', 'fusionRate']);
 const LOUD = {
+  impactPlume: 0.6, impactVase: 0.7, sifflet: 0.34, cri: 0.4, bouillon: 0.38, souffleNoir: 0.95, lance: 0.4, huile: 0.72, mortEteigneur: 1, mortNaufrageur: 0.7, mortCormoran: 0.6, mortMaree: 0.7,
   perle: 0.42, goutteVerre: 0.6, eventail: 0.55, eclat: 0.72, vitrifie: 0.34, felure: 0.95, bulle: 0.55, reflet: 0.5, larme: 0.3, colere: 1, apaisement: 0.55, vapeur: 0.8, blesseIsaure: 0.6, mortIsaure: 0.95,
   pasTerre: 0.26, pasPierre: 0.2, elan: 0.34, elanLourd: 0.45, toucher: 0.3, or: 0.45, vendre: 0.5, belement: 0.6, gargouillis: 0.42, pinces: 0.36, plainte: 0.42, corne: 1, mortGardienne: 1, fusion: 1, vague: 0.7, cliquetis: 0.3, ronflement: 0.35,
   grondement: 0.45, murmure: 0.4, sansMana: 0.45, blesse: 0.65, objet: 0.55, boire: 0.6, page: 0.6, critique: 0.85, fracas: 1, unique: 1, rugissement: 1, mortFondeur: 1
 };
-const LOOPS = { camp: ['feu', 0.4], landes: ['vent', 0.34], greve: ['mer', 0.42], cale: ['cale', 0.5], donjon: ['fonderie', 0.5], boss: ['fonderie', 0.55] };
-const ECHO = { camp: 0, landes: 0.03, greve: 0.03, cale: 0.16, donjon: 0.22, boss: 0.2 };
+const LOOPS = { camp: ['feu', 0.4], landes: ['vent', 0.34], greve: ['mer', 0.42], cale: ['cale', 0.5], ile: ['mer', 0.5], phare: ['vent', 0.42], donjon: ['fonderie', 0.5], boss: ['fonderie', 0.55] };
+const ECHO = { camp: 0, landes: 0.03, greve: 0.03, cale: 0.16, ile: 0.04, phare: 0.26, donjon: 0.22, boss: 0.2 };
 const buffers = {}, lastPlayed = {}, lastVariant = {};
 let ctx = null, master, effects, music, echo, ambience = null, theme = null, beat = 0, nextBeat = 0, voices = 0;
 
@@ -102,7 +103,7 @@ function startAmbience() {
 // Notes en demi-tons depuis le la 220 Hz. Le camp suit une grille ; ailleurs, le hasard choisit dans un mode.
 const CAMP = [[-7, 0, 5, 9], [-9, -2, 3, 7], [-12, -5, 0, 3], [-14, -2, 5, 8], [-7, 0, 5, 9], [-4, 3, 8, 12], [-12, 0, 3, 7], [-5, 2, 7, 10]];
 const WILD = [-12, -7, -5, -4, 0, 2, 3, 7, 8], DEEP = [-24, -23, -19, -17, -12, -11];
-const THEMES = { camp: 0.36, landes: 0.62, greve: 0.58, cale: 0.76, donjon: 0.8, boss: 0.27 };
+const THEMES = { camp: 0.36, landes: 0.62, greve: 0.58, cale: 0.76, donjon: 0.8, ile: 0.66, phare: 0.84, boss: 0.27 };
 const ROOT = { corde: 12, archet: 12, choeur: 12 }; // échantillons joués à 110 Hz
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
@@ -139,6 +140,18 @@ const PLAYERS = {
     if (b % 7 === 0) note('tambour', t, -10, 0.45);
     if (Math.random() < 0.12) note('goutte', t + Math.random() * 0.4, pick([0, 3, 7]), 0.22);
     if (Math.random() < 0.07) note('corde', t, pick([-22, -19, -15, -14]), 0.34);
+  },
+  ile(t, b) { // deux notes de phare, très loin, et des cordes qui hésitent
+    if (b % 16 === 0) note('archet', t, pick([-24, -21, -17]), 0.32);
+    if (b % 16 === 4 || b % 16 === 7) note('choeur', t, b % 32 < 16 ? -5 : -7, 0.2);
+    if (b % 4 === 2 && Math.random() < 0.6) note('corde', t, pick([-12, -9, -5, -4, 0, 3]), 0.3);
+    if (Math.random() < 0.05) note('goutte', t, pick([0, 5]), 0.14);
+    if (b % 32 === 24) note('tambour', t, -9, 0.4);
+  },
+  phare(t, b) { // un escalier : les notes montent, puis tout retombe
+    const s = b % 24; if (s % 3 === 0) note('corde', t, -24 + [0, 3, 5, 7, 10, 12, 15, 3][s / 3], 0.34);
+    if (b % 12 === 0) note('archet', t, pick([-24, -23, -19]), 0.36); if (b % 24 === 13) note('choeur', t, pick([-16, -12, -11]), 0.26);
+    if (b % 8 === 0) note('tambour', t, -9, 0.42); if (Math.random() < 0.05) note('enclume', t, -12, 0.13);
   },
   donjon(t, b) {
     if (b % 9 === 0) note('archet', t, pick(DEEP) - 2, 0.38);
