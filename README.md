@@ -141,9 +141,39 @@ Chaque classe a ses compétences dominantes : on ne cherche pas à égaliser tou
 
 ## Idées à garder pour la suite
 - Du bronze et une hauteur pour refondre la cloche : suite de l'histoire.
-- Essentiels des futures classes.
+- Essentiels des futures classes (voir « L'être parfait »).
 - Une identité propre par zone : palette, décor, sons, ennemis, densité.
 - Des groupes de monstres aux rôles complémentaires, qui obligent à choisir sa cible.
 - Des détours facultatifs qui valent la peine, et des haltes de voyage rapide entre les zones.
 - Autres procédés du Creuset, à découvrir dans le monde.
 - Lieux, personnages, monstres et quêtes restent des créations originales.
+
+## Vision : l'être parfait et la voie de l'élévation
+
+Rien de ceci n'est codé. Ce sont des pistes à trancher, pas des décisions. Les noms marqués * sont provisoires.
+
+L'être parfait réunirait cinq qualités. Chaque classe en incarne une, et la maîtrise mieux que toutes les autres.
+
+| Qualité | Classe | Façon de jouer |
+| --- | --- | --- |
+| Force | Barbare (existe) | Au contact, encaisse, fonce |
+| Magie | Souffleuse de verre* | À distance, façonne feu et verre en fusion, fragile |
+| Sagesse | Lampiste* | Protège et punit par la lumière : zones, boucliers, soins |
+| Fourberie | Fossoyeur* | Pièges, malédictions, morts relevés à son service |
+| Beauté | Danseuse des cendres* | Grâce et charme : esquive, vitesse, ennemis retournés contre les leurs |
+
+Les archétypes sont classiques ; noms, histoires, compétences et dessins restent propres aux Cendres.
+
+### La voie de l'élévation
+
+- Invisible au départ. Elle n'apparaît qu'après avoir terminé le jeu en mode difficile (à créer).
+- Il faut avoir maîtrisé toutes les compétences de sa classe.
+- Le héros apprend alors une compétence de chaque autre classe et devient une version ultime de lui-même. Il reste de sa classe : un Barbare élevé ne joue pas comme une Lampiste élevée.
+- Le prix doit faire hésiter, et décourager un héros trop peu avancé.
+
+### À trancher
+
+- Faut-il avoir joué les autres classes pour apprendre d'elles, ou un seul héros suffit-il ?
+- Quel prix : or et larmes, un Essentiel sacrifié, des niveaux perdus, une épreuve par qualité ?
+- Il n'y a que trois boutons de compétence : en ajouter un, ou obliger à choisir ?
+- Combien de classes au total, et dans quel ordre ?
