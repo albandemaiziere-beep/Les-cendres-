@@ -1,8 +1,11 @@
 // Planches de figurines pré-rendues : chargement et affichage.
 // Une ligne par direction (8), une colonne par image d'animation.
 const HERO = { w: 160, h: 184, ax: 80, ay: 136, den: 1.75, idle: [0, 4], walk: [4, 8], attack: [12, 6], death: [18, 6] };
+const ISAURE = { ...HERO, w: 188, ax: 94 };
 const monster = (w, h, ay, den = 1.75) => ({ w, h, ax: w / 2, ay, den, walk: [0, 6], attack: [6, 5], death: [11, 5] });
 export const SHEETS = {
+  isaure0: ISAURE, isaure1: ISAURE, isaure2: ISAURE, canne1: ISAURE, canne2: ISAURE, canne3: ISAURE,
+  voile1: ISAURE, voile2: ISAURE, voile3: ISAURE, voile4: ISAURE, voile5: ISAURE, voile6: ISAURE,
   heros0: HERO, heros1: HERO, heros2: HERO, arme1: HERO, arme2: HERO, arme3: HERO,
   casque1: HERO, casque2: HERO, casque3: HERO, casque4: HERO, casque5: HERO, casque6: HERO,
   squelette: monster(136, 150, 110), charognard: monster(136, 112, 78), souffleur: monster(128, 136, 102),

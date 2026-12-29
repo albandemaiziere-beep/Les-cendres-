@@ -1,6 +1,6 @@
 import {STASH_SIZE} from './camp.js';
 import {freshBuild} from './skills.js';
-import {SAVE_KEY,OLD_SAVE_KEY,freshCharacter,BAG_SIZE,BAG_MAX} from './data.js';
+import {SAVE_KEY,OLD_SAVE_KEY,freshCharacter,freshHero,BAG_SIZE,BAG_MAX} from './data.js';
 const TEST_FLAG='les-cendres-essai-v1',HEROES_KEY='les-cendres-heros-v1';
 export const MAX_HEROES=6;
 
@@ -23,7 +23,7 @@ export function selectHero(id){if(!roster.ids.includes(id))return false;setTesti
 export function createHero(fields){
   if(roster.ids.length>=MAX_HEROES)return false;
   const id=roster.next,before=roster;
-  try{localStorage.setItem(keyOf(id),JSON.stringify({...freshCharacter(),...fields}))}catch{return false}
+  try{localStorage.setItem(keyOf(id),JSON.stringify(freshHero(fields.class,fields.name)))}catch{return false}
   roster={ids:[...roster.ids,id],active:id,next:id+1};
   if(!saveRoster()){roster=before;try{localStorage.removeItem(keyOf(id))}catch{/* rien à faire */}return false}
   setTesting(false);return true;

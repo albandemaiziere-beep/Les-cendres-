@@ -1,13 +1,14 @@
 import { xpToNext, derive, appearance, BAG_MAX } from './data.js';
-import { STAT_LABELS, TYPE_LABELS, SLOTS, UNIQUES, CLASS_LABELS, baseOf, rollItem, makeUnique } from './items.js';
+import { STAT_LABELS, TYPE_LABELS, SLOTS, CLASS_LABELS, uniquesFor, ownerOf, setLootClass, baseOf, rollItem, makeUnique } from './items.js';
 import { PEOPLE, QUESTS, PAGES, TALK } from './story.js';
 import { MAX_TEMPER, TEMPER_COST, IMPRINT_COST, UNLOCK, meltValue, recastCost, temperGain, temper, recast, imprint, FUSION, fusionOdds, fuse } from './forge.js';
 import { unlock, play, setTheme, setVolume, volume } from './audio.js';
-import { SKILLS, ATTRIBUTES, MAX_RANK, POINTS_PER_LEVEL, skillAt, lockReason, learn, freshBuild } from './skills.js';
+import { SKILLS, attributesOf, MAX_RANK, POINTS_PER_LEVEL, skillAt, lockReason, learn, freshBuild } from './skills.js';
 import { loadCharacter, saveCharacter, isTesting, setTesting, copyRealCharacter, heroes, selectHero, createHero, deleteHero, MAX_HEROES } from './persistence.js';
 import { CLASSES, classOf } from './classes.js';
 import { cheats, sections } from './essai.js';
 import { adviseBuild } from './conseil.js';
+import { createGlass } from './verre.js';
 import { load, loadAll } from './sprites.js';
 import { FAMILIES, FURNACE, TRAITS, makeEnemy } from './monsters.js';
 import { createDungeon } from './dungeon.js';
@@ -33,7 +34,9 @@ let keys = {}, last = 0, attackTimer = 0, spawnTimer = 0, toast = 0, selected = 
 let camp = null, field = null, expedition = [], placeTarget = null, travel = null, afterDeath = null, trade = null;
 let potionWait = 0;
 let chosen = null, focus = null, armed = 0, held = null, zoneTimer = 0; // visée : voir visee.js
-let queued = null, chosenSkill = 'braise', cooldowns = {};
+setLootClass(character.class);
+let queued = null, chosenSkill = classOf(character).first, cooldowns = {};
+let prey = null; // ce que poursuit le monstre en train de réfléchir : le héros, ou un Reflet
 const stick = { x: 0, y: 0, active: false };
 
 // Qualité graphique : « auto » passe en léger si l'appareil peine.
@@ -93,7 +96,7 @@ function startGame() {
   unlock();
   const d = derive(character);
   player = { x: 0, y: 0, hp: d.maxHp, mana: d.maxMana, dir: { x: 1, y: 0 }, dash: null, pull: null, slow: 0, free: 0, echo: 0, wind: 0, heal: 0, healRate: 0, swing: 0, flash: 0, step: 0, swingTime: 0.3, moving: false, dying: 0, look: appearance(character) };
-  camp = createCamp(); field = null; expedition = []; cooldowns = {};
+  camp = createCamp(); field = null; expedition = []; cooldowns = {}; glass.reset();
   if (!character.stock) { character.stock = rollStock(character.level); persist(); }
   $('menu').classList.add('hidden');
   enterCamp('Touchez la route pour partir en expédition.');
@@ -101,7 +104,7 @@ function startGame() {
 
 function enter(next, x, y) {
   world = next; world.corpses ||= []; decorate(world);
-  Object.assign(player, { x, y, dash: null, pull: null, slow: 0, echo: 0 }); world.fires = [];
+  Object.assign(player, { x, y, dash: null, pull: null, slow: 0, echo: 0 }); world.fires = []; glass.clear(world);
   target = lootTarget = placeTarget = queued = chosen = focus = held = null; attackTimer = spawnTimer = 0;
   world.waves = []; world.rings = []; world.shots = []; world.hazards = []; world.effects = [];
   $('zone').textContent = world.name;
@@ -206,6 +209,7 @@ const testApi = {
   give: item => { const kept = character.inventory.includes(null); if (kept) { character.inventory[character.inventory.indexOf(null)] = item; return `${item.name} est dans le sac.`; } return 'Sac plein.'; },
   levels: n => { for (let i = 0; i < n; i++) gainXp(xpToNext(character.level) - character.xp); return `Niveau ${character.level}.`; },
   heal: () => { const d = derive(character); player.hp = d.maxHp; player.mana = d.maxMana; cooldowns = {}; },
+  rage: () => glass.enrage(),
   spawn: (type, champion = false) => {
     if (world.camp) return say('Pas de monstres au camp.');
     const e = makeEnemy(type, player.x, player.y, character.level, Math.random, champion), a = Math.random() * Math.PI * 2;
@@ -231,7 +235,7 @@ function syncMode() {
   $('testToggle').textContent = $('menuTest').textContent = isTesting() ? 'Quitter le mode test' : 'Mode test'; $('testToggle').classList.toggle('on', isTesting());
 }
 function switchCharacter() { // recharge le bon personnage, puis revient au camp
-  character = loadCharacter(); chosenSkill = 'braise'; selected = null;
+  character = loadCharacter(); setLootClass(character.class); chosenSkill = classOf(character).first; selected = null;
   $('testBtn').classList.toggle('hidden', !isTesting()); $('speed').classList.add('hidden');
   syncMode();
   updateSlots(); if (world) startGame(); else updateHud();
@@ -579,7 +583,7 @@ function slotButton(item, label, ref, redraw = renderInventory) {
 
 function describe(add, item) {
   add('strong', titleOf(item), `item-${item.quality}`);
-  if (item.class) add('div', `Réservé : ${CLASS_LABELS[item.class]}`, 'item-essentiel');
+  const owner = ownerOf(item); if (owner && (item.class || owner !== character.class)) add('div', `Réservé : ${CLASS_LABELS[owner]}`, item.class ? 'item-essentiel' : 'sub');
   if (item.imprint) add('div', `Empreinte : ${item.imprint}`, 'item-unique');
   add('div', `${TYPE_LABELS[item.type]} · ${item.quality === 'unique' || item.base === item.name ? '' : `${item.base || item.name} · `}${item.quality}`, 'sub');
   itemLines(item).forEach(line => add('div', line));
@@ -612,8 +616,8 @@ function renderInventory() {
   const item = selected && (selected.where === 'bag' ? character.inventory[selected.key] : character.equipment[selected.key]);
   if (!item) {
     add('div', 'Touchez un objet pour voir ses propriétés.', 'sub');
-    add('div', `Objets uniques découverts : ${character.found.length} / ${UNIQUES.length}`, 'item-unique');
-    add('div', UNIQUES.map(u => character.found.includes(u.name) ? u.name : '???').join(' · '), 'sub');
+    add('div', `Objets uniques découverts : ${uniquesFor().filter(u => character.found.includes(u.name)).length} / ${uniquesFor().length}`, 'item-unique');
+    add('div', uniquesFor().map(u => character.found.includes(u.name) ? u.name : '???').join(' · '), 'sub');
     return;
   }
 
@@ -641,7 +645,7 @@ function renderHero() {
   $('heroStats').textContent = `Dégâts ${d.damage} · Critique ${d.critical} % · Vitesse +${d.haste} % · Défense ${d.defense} · Vie ${d.maxHp} · Mana ${d.maxMana}`;
   $('attrTitle').textContent = `Attributs — ${character.attributePoints} à répartir`;
   $('skillTitle').textContent = `Compétences — ${character.skillPoints} à répartir`;
-  $('attributes').replaceChildren(...Object.entries(ATTRIBUTES).map(([id, a]) => {
+  $('attributes').replaceChildren(...Object.entries(attributesOf(character)).map(([id, a]) => {
     const row = document.createElement('div'); row.className = 'attr';
     row.innerHTML = `<div><b>${a.name} ${character.attributes[id]}</b><small>${a.text}</small></div>`;
     const plus = document.createElement('button'); plus.className = 'ui-btn'; plus.textContent = '+';
@@ -649,7 +653,8 @@ function renderHero() {
     plus.onclick = () => { character.attributePoints--; character.attributes[id]++; refreshHero(); };
     row.append(plus); return row;
   }));
-  for (const [branch, el] of [['Fournaise', 'treeFire'], ['Rempart', 'treeGuard']]) {
+  const { branches } = classOf(character); $('branchA').textContent = branches[0]; $('branchB').textContent = branches[1];
+  for (const [branch, el] of [[branches[0], 'treeFire'], [branches[1], 'treeGuard']]) {
     $(el).replaceChildren(...Object.entries(SKILLS).filter(([, s]) => s.branch === branch).map(([id, s]) => {
       const rank = character.skills[id] || 0, node = document.createElement('button');
       node.className = 'node' + (rank ? ' known' : lockReason(character, id) ? ' locked' : ' ready') + (chosenSkill === id ? ' selected' : '');
@@ -695,7 +700,8 @@ function resetBuild() {
 function equipItem(index, slot = null) {
   const item = character.inventory[index];
   if (!item) return;
-  if (item.class && item.class !== character.class) { say(`Réservé : ${CLASS_LABELS[item.class]}.`); play('sansMana'); return; }
+  const owner = ownerOf(item);
+  if (owner && owner !== character.class) { say(`Réservé : ${CLASS_LABELS[owner]}.`); play('sansMana'); return; }
   slot ||= item.type === 'ring' && character.equipment.ring ? 'ring2' : item.type;
   if (!(slot in character.equipment)) return;
   character.inventory[index] = character.equipment[slot];
@@ -722,7 +728,7 @@ function pickup(drop) {
     if (index < 0) { drop.ignored = true; play('sansMana'); say('Sac plein. Jetez un objet pour faire de la place.'); return; }
     character.inventory[index] = drop.item; play('objet');
     if (drop.item.quality === 'unique' && !character.found.includes(drop.item.name)) {
-      character.found.push(drop.item.name); say(`${drop.item.name} ! Objet unique ${character.found.length} / ${UNIQUES.length}.`);
+      character.found.push(drop.item.name); say(`${drop.item.name} ! Objet unique ${character.found.length} / ${uniquesFor().length}.`);
     } else say(`${drop.item.name} ramassé.`);
   }
   drop.taken = true; persist(); updateHud();
@@ -745,15 +751,15 @@ function roll(power = 1, skill = false) {
   return { critical, amount: Math.round(d.damage * power * (skill ? 1 + d.skill / 100 : 1) * (0.85 + Math.random() * 0.3) * (critical ? 2 : 1)) };
 }
 
-function damageEnemy(enemy, amount, critical = false, color = '#f3ead6') {
+function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = false) {
   if (!enemy.alive) return;
   if (isTesting() && cheats.strong) amount *= 20;
   const perks = derive(character);
   if (perks.ramBane && enemy.type === 'charognard') amount *= 2;
   const trait = TRAITS[enemy.trait], shell = FAMILIES[enemy.type].shell;
-  if (enemy.veiled) { amount = Math.max(1, Math.round(amount * 0.3)); color = '#9fd6cc'; }
-  if (shell && !(enemy.stun > 0)) { amount = Math.max(1, Math.round(amount * shell)); color = '#b8a89a'; }
-  if (trait?.armor) amount = Math.max(1, Math.round(amount * trait.armor));
+  if (enemy.veiled && !raw) { amount = Math.max(1, Math.round(amount * 0.3)); color = '#9fd6cc'; }
+  if (shell && !raw && !(enemy.stun > 0)) { amount = Math.max(1, Math.round(amount * shell)); color = '#b8a89a'; }
+  if (trait?.armor && !raw) amount = Math.max(1, Math.round(amount * trait.armor));
   if (enemy.boss) {
     amount = Math.max(1, Math.round(amount * (1 + perks.bossDamage / 100) * (enemy.open > 0 ? FURNACE.open : FURNACE.closed)));
     if (!(enemy.open > 0)) color = '#9a938a';
@@ -801,7 +807,7 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6') {
 function ignite(enemy, power) { enemy.burn = 3; enemy.burnDamage = Math.max(1, Math.round(derive(character).damage * power * (1 + derive(character).skill / 100))); }
 
 function startSwing(at) {
-  player.swingTime = 0.34 / (1 + derive(character).haste / 200); player.swing = player.swingTime; play(player.look.weapon === 2 ? 'elanLourd' : 'elan');
+  player.swingTime = 0.34 / (1 + derive(character).haste / 200); player.swing = player.swingTime; play(player.look.weapon === 2 && !glass.active() ? 'elanLourd' : 'elan', glass.active() ? { rate: 1.5, gain: 0.5 } : {}); if (glass.active()) player.swing = player.swingTime *= 1.25;
   if (at) { const dx = at.x - player.x, dy = at.y - player.y, d = Math.hypot(dx, dy) || 1; player.dir = { x: dx / d, y: dy / d }; }
   player.facing = at ? player.dir : null;
 }
@@ -809,7 +815,8 @@ function startSwing(at) {
 function attack(enemy) {
   if (attackTimer > 0) return;
   const d = derive(character);
-  attackTimer = 0.58 / (1 + d.haste / 100); startSwing(enemy);
+  attackTimer = (glass.active() ? 0.72 : 0.58) / (1 + d.haste / 100); startSwing(enemy);
+  if (glass.active()) { glass.pearl(enemy); return; }
   let hit;
   if (queued === 'braise' && pay('braise')) {
     const s = skillAt('braise', character.skills.braise);
@@ -824,10 +831,25 @@ function attack(enemy) {
   updateHud();
 }
 
+const glass = createGlass({
+  get world() { return world; }, get player() { return player; }, get character() { return character; }, get focus() { return focus; },
+  roll, damageEnemy, ignite, sound, play, say, swing: startSwing,
+  leech(amount) { const d = derive(character); if (d.leech) player.hp = Math.min(d.maxHp, player.hp + amount * d.leech / 100); }
+});
+// Jauge de chagrin, qui se vide pendant la colère.
+function updateGrief() {
+  const on = glass.active(), { grief, rage } = glass.me;
+  put('griefOn', on, v => $('griefBox').classList.toggle('hidden', !v));
+  if (!on) return;
+  put('rage', rage > 0, v => $('griefBox').classList.toggle('rage', v));
+  put('grief', `${Math.round(rage > 0 ? rage / 8 * 100 : grief)}%`, v => { $('griefbar').style.width = v; });
+  player.rage = rage; player.grief = grief;
+}
+
 /* ---------- Compétences ---------- */
 function pay(id) {
   if ((cooldowns[id] || 0) > 0 || (player.mana < SKILLS[id].cost && !(player.free > 0))) return false;
-  if (!(player.free > 0)) player.mana -= SKILLS[id].cost; cooldowns[id] = SKILLS[id].cooldown * (id === 'ruee' ? 1 - derive(character).dashHaste / 100 : 1); return true;
+  if (!(player.free > 0)) player.mana -= SKILLS[id].cost; cooldowns[id] = SKILLS[id].cooldown * (id === 'ruee' || id === 'bulle' ? 1 - derive(character).dashHaste / 100 : 1); return true;
 }
 
 function castCircle(s, factor = 1) {
@@ -848,7 +870,6 @@ function useSkill(slot) {
   if ((cooldowns[id] || 0) > 0) return;
   if (player.mana < SKILLS[id].cost && !(player.free > 0)) { play('sansMana'); return say('Pas assez de mana.'); }
   const s = skillAt(id, character.skills[id]);
-
   if (id === 'braise') {
     if (queued === 'braise') { queued = null; return; } // second appui : on désarme
     const [e] = zoneOf(id, s, world, player, focus).hits;
@@ -856,6 +877,10 @@ function useSkill(slot) {
     queued = 'braise'; armed = 6; lootTarget = placeTarget = null;
     if (!steering()) target = e;
     return;
+  }
+  if (glass.active()) {
+    if (glass.cast(id, s) === false) return say('Aucun ennemi à portée.');
+    pay(id); lootTarget = placeTarget = null; attackTimer = Math.max(attackTimer, 0.35); updateHud(); return;
   }
   pay(id);
   if (id === 'onde') {
@@ -915,7 +940,7 @@ function updateSkills(dt) {
   world.waves = world.waves.filter(w => w.left > 0);
   for (const r of world.rings) r.age += dt;
   world.rings = world.rings.filter(r => r.age < r.life);
-  updateMana(d);
+  glass.update(dt); updateGrief(); updateMana(d);
 }
 
 function updateDash(dt) {
@@ -932,7 +957,8 @@ function hurtPlayer(power, attacker = null) {
   if (travel || player.dying > 0 || (isTesting() && cheats.invincible)) return;
   if (character.easy) power *= EASY_DAMAGE;
   const { defense, thorns, secondWind } = derive(character);
-  const damage = Math.max(1, Math.round(power * (0.85 + Math.random() * 0.3) * 20 / (20 + defense)));
+  let damage = Math.max(1, Math.round(power * (0.85 + Math.random() * 0.3) * 20 / (20 + defense)));
+  if (glass.active()) damage = glass.absorb(damage);
   player.hp -= damage; player.flash = 0.15; play(player.hp <= 0 ? 'mortHeros' : 'blesse', { gap: 160 });
   if (thorns && attacker) damageEnemy(attacker, thorns, false, '#c9d98a');
   floatText(player.x, player.y, `-${damage}`, '#ff7a66');
@@ -954,6 +980,7 @@ function hurtPlayer(power, attacker = null) {
 /* ---------- Boucle de jeu ---------- */
 function walk(dx, dy, speed, dt, goal = null) {
   if (player.slow > 0) speed *= 0.6;
+  if (glass.me.breath) speed *= 0.35;
   const x = player.x, y = player.y;
   const dir = steer(world, player, { x: dx, y: dy }, 9, { enemies: world.enemies, goal, dt }), l = Math.hypot(dir.x, dir.y);
   if (l > 0.01) player.dir = { x: dir.x / l, y: dir.y / l };
@@ -975,7 +1002,9 @@ function walkTo(point, range, dt) {
 }
 
 const steering = () => Math.hypot(stick.x, stick.y) > 0.12 || ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'q', 'a', 'd', 'z', 'w', 's'].some(k => keys[k]);
-const strikeRange = e => REACH - 14 + e.radius;
+const reach = () => classOf(character).reach || REACH - 14;
+// À distance, il faut aussi voir la cible.
+const strikeRange = e => (classOf(character).reach && !isVisible(world, e) ? 20 : reach()) + e.radius;
 function updatePlayer(dt) {
   player.moving = false;
   attackTimer -= dt;
@@ -1002,6 +1031,7 @@ function updatePlayer(dt) {
       attack(target);
     }
   } else if (queued && focus && Math.hypot(focus.x - player.x, focus.y - player.y) < SKILLS.braise.range) target = focus; // joystick lâché : il va frapper
+  else if (reach() > REACH && focus?.awake && !lootTarget && !placeTarget && isVisible(world, focus) && Math.hypot(focus.x - player.x, focus.y - player.y) < strikeRange(focus)) attack(focus); // immobile, elle souffle sur l'ennemi désigné
   else if (lootTarget) {
     if (lootTarget.taken) lootTarget = null;
     else if (walkTo(lootTarget, 20, dt)) { lootTarget.ignored = false; pickup(lootTarget); lootTarget = null; }
@@ -1021,7 +1051,8 @@ function updateEnemies(dt) {
     }
     if (e.stun > 0) { e.stun -= dt; e.flash = Math.max(0, e.flash - dt); continue; }
     e.flash = Math.max(0, e.flash - dt); e.cooldown -= dt;
-    const d = Math.hypot(player.x - e.x, player.y - e.y), sees = isVisible(world, e);
+    prey = glass.prey(e);
+    const d = Math.hypot(prey.x - e.x, prey.y - e.y), sees = isVisible(world, e);
     if (!e.awake) {
       if (!(e.hp < e.maxHp || (sees && d < (world.grid ? 300 : 230)))) continue;
       e.awake = true;
@@ -1033,7 +1064,7 @@ function updateEnemies(dt) {
     e.veiled = e.ai !== 'support' && alive.some(o => o.ai === 'support' && o.alive && o.awake && !(o.stun > 0) && Math.hypot(o.x - e.x, o.y - e.y) < FAMILIES.pleureuse.veil);
     e.animTime = Math.max(0, e.animTime - dt); e.open = Math.max(0, e.open - dt);
     if (e.strike > 0) { // coup de mêlée en cours : on peut encore l'esquiver
-      if ((e.strike -= dt) <= 0 && d < 30 + e.radius) { hurtPlayer(e.damage, e); if (FAMILIES[e.type].slow) player.slow = FAMILIES[e.type].slow; if (TRAITS[e.trait]?.drain) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * TRAITS[e.trait].drain); }
+      if ((e.strike -= dt) <= 0 && d < 30 + e.radius) { if (prey !== player) { prey.hp -= e.damage; prey.flash = 0.15; continue; } hurtPlayer(e.damage, e); if (FAMILIES[e.type].slow) player.slow = FAMILIES[e.type].slow; if (TRAITS[e.trait]?.drain) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * TRAITS[e.trait].drain); }
       continue;
     }
     if (e.charge) { updateCharge(e, dt); continue; }
@@ -1051,12 +1082,13 @@ function updateEnemies(dt) {
 
 /* ---------- Comportements des monstres ---------- */
 function stepEnemy(e, dt, away = false) {
-  let dir = pathDirection(world, e, player);
+  const pace = e.speed * glass.pace(e);
+  let dir = prey && prey !== player ? pathDirection({}, e, prey) : pathDirection(world, e, player);
   e.dir = dir;
-  if (away) { const d = Math.hypot(e.x - player.x, e.y - player.y) || 1; dir = { x: (e.x - player.x) / d, y: (e.y - player.y) / d }; }
+  if (away) { const d = Math.hypot(e.x - prey.x, e.y - prey.y) || 1; dir = { x: (e.x - prey.x) / d, y: (e.y - prey.y) / d }; }
   if (!world.grid) dir = steer(world, e, dir, e.radius, { dt });
-  moveActor(world, e, dir.x * e.speed * dt, dir.y * e.speed * dt, e.radius);
-  e.step += e.speed * dt * 0.12;
+  moveActor(world, e, dir.x * pace * dt, dir.y * pace * dt, e.radius);
+  e.step += pace * dt * 0.12;
 }
 function animate(e, length) { e.animTime = e.animLength = length; const a = angleTo(e); e.dir = { x: Math.cos(a), y: Math.sin(a) }; }
 function shoot(e, angle, speed = 190) {
@@ -1064,7 +1096,7 @@ function shoot(e, angle, speed = 190) {
   sound('crachat', e);
 }
 const hazard = (x, y, radius, delay, damage) => world.hazards.push({ x, y, radius, age: 0, delay, damage });
-const angleTo = e => Math.atan2(player.y - e.y, player.x - e.x);
+const angleTo = e => Math.atan2((prey || player).y - e.y, (prey || player).x - e.x);
 function summon(e, count) {
   sound(e.boss ? 'rugissement' : 'cloche', e);
   for (let i = 0; i < count; i++) {
@@ -1088,7 +1120,7 @@ function updateBeam(e, dt) {
   const b = e.beam, d = Math.hypot(player.x - e.x, player.y - e.y);
   if (b.warn > 0) { if ((b.warn -= dt) <= 0) { e.open = b.left; say('Sa lampe est allumée : tournez avec le faisceau et frappez !'); } return; }
   b.angle += b.spin * dt; b.tick -= dt; b.left -= dt;
-  const gap = Math.abs(Math.sin(angleTo(e) - b.angle));
+  const gap = Math.abs(Math.sin(Math.atan2(player.y - e.y, player.x - e.x) - b.angle));
   if (d < b.length && b.tick <= 0 && gap < Math.sin(b.width) + 5 / Math.max(20, d) && !player.dash) { b.tick = 0.45; hurtPlayer(e.damage * 0.9); }
   if (b.left <= 0) { e.beam = null; e.cooldown = 1.4; }
 }
@@ -1146,7 +1178,7 @@ const BRAINS = {
   },
   heavy(e, d, sees, dt) {
     if (d > 60) stepEnemy(e, dt);
-    else if (e.cooldown <= 0) { e.cooldown = FAMILIES[e.type].rate; e.wind = 0.85; animate(e, 1.1); sound('menace', e, { rate: 1.2 }); hazard(player.x, player.y, 52, 0.85, e.damage); }
+    else if (e.cooldown <= 0) { e.cooldown = FAMILIES[e.type].rate; e.wind = 0.85; animate(e, 1.1); sound('menace', e, { rate: 1.2 }); hazard(prey.x, prey.y, 52, 0.85, e.damage); }
   },
   summoner(e, d, sees, dt) {
     const f = FAMILIES[e.type];
@@ -1179,6 +1211,7 @@ function updateDangers(dt) {
   for (const s of world.shots) {
     s.x += s.dx * dt; s.y += s.dy * dt; s.left -= dt;
     if (!isFloor(world, s.x, s.y)) s.left = 0;
+    else if (world.decoy && Math.hypot(s.x - world.decoy.x, s.y - world.decoy.y) < 15) { s.left = 0; world.decoy.hp -= s.damage; world.decoy.flash = 0.15; }
     else if (Math.hypot(s.x - player.x, s.y - player.y) < 15) {
       s.left = 0;
       if (!player.dash) {
@@ -1190,7 +1223,7 @@ function updateDangers(dt) {
   world.shots = world.shots.filter(s => s.left > 0);
   for (const h of world.hazards) {
     h.age += dt;
-    if (h.age >= h.delay && !h.done) { h.done = true; if (h.mark) continue; sound('fracas', h, { gain: h.radius / 90, rate: 1.25 - h.radius / 300 }); if (!player.dash && Math.hypot(h.x - player.x, h.y - player.y) < h.radius + 5) hurtPlayer(h.damage); }
+    if (h.age >= h.delay && !h.done) { h.done = true; if (h.mark) continue; sound('fracas', h, { gain: h.radius / 90, rate: 1.25 - h.radius / 300 }); if (!player.dash && Math.hypot(h.x - player.x, h.y - player.y) < h.radius + 5) hurtPlayer(h.damage); if (world.decoy && Math.hypot(h.x - world.decoy.x, h.y - world.decoy.y) < h.radius + 5) world.decoy.hp -= h.damage; }
   }
   world.hazards = world.hazards.filter(h => h.age < h.delay + 0.2);
 }
@@ -1353,9 +1386,9 @@ addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { keys = {}; held = null; stopStick(); });
 
 updateSlots(); updateHud(); updateQuest(); requestAnimationFrame(loop);
-const look = appearance(character);
+const look = appearance(character), art = look.art;
 $('start').disabled = $('menuTest').disabled = $('menuHeroes').disabled = true; $('start').textContent = 'Chargement…';
-loadAll(['camp', 'landes', 'decor', 'dalles', 'taches', `heros${look.armor}`, ...(look.weapon ? [`arme${look.weapon}`] : []), ...(look.helm ? [`casque${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
+loadAll(['camp', 'landes', 'decor', 'dalles', 'taches', `${art.body}${look.armor}`, ...(look.weapon ? [`${art.weapon}${look.weapon}`] : []), ...(look.helm ? [`${art.helm}${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
   $('start').disabled = $('menuTest').disabled = $('menuHeroes').disabled = false; $('start').textContent = 'Rejoindre le camp';
   loadAll(['souffleur', 'gangue', 'sonneuse', ...(coastOpen() ? COAST_SHEETS : [])]);
 });

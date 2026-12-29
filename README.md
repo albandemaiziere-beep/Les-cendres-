@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.4
+# Les Cendres — Version 1.5
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -33,6 +33,7 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `essai.js` : mode test, activable dans « Réglages » ; il utilise une copie du héros.
 - `classes.js` : liste des classes.
 - `conseil.js` : répartition conseillée des points, par classe.
+- `verre.js` : la Souffleuse de verre.
 - `visee.js` : choix de l'ennemi visé et zones touchées.
 - `skills.js` : attributs, compétences et leur équilibrage.
 - `camp.js` : campement, prix, stock de la marchande.
@@ -42,6 +43,12 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.5
+
+- Nouvelle classe jouable : la Souffleuse de verre. Attaque à distance, six compétences, verre déposé puis brisé, chagrin et colère, Vapeur de verre.
+- Quatre cannes, deux cannes uniques et six Essentiels. Le butin s'adapte à la classe du héros.
+- Répartition conseillée et mode test pour elle.
 
 ## Nouveautés 1.4
 

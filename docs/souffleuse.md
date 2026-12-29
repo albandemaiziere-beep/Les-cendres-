@@ -1,6 +1,6 @@
 # La Souffleuse de verre — fiche
 
-Description, chagrin et colère validés. Aucun combat n'est codé ; l'allure est dessinée (`isaure.png`), à valider. Noms et chiffres sont des propositions ; l'équilibrage se fera par combats simulés, comme pour le Barbare.
+Description, chagrin et colère validés. Jouable depuis la version 1.5 (`verre.js`, `skills.js`, `classes.js`). Restent ses sons et ses répliques. Noms et chiffres sont des propositions ; l'équilibrage se fera par combats simulés, comme pour le Barbare.
 
 ## L'idée
 
@@ -22,7 +22,7 @@ Les Souffleurs de suie sont d'anciens apprentis verriers : ils ont inspiré quan
 
 ## Allure
 
-Grande, fine, gestes lents et précis. Robe pâle sous un tablier de cuir roussi, cape d'écailles de verre qui tintent, cheveux retenus par une longue épingle. Sa canne de souffleuse rougeoie au bout. Elle marche sans bruit ; c'est le verre qu'on entend.
+Grande, fine, gestes lents et précis. Robe pâle sous un tablier de cuir roussi, cape d'écailles de verre qui tintent, longs cheveux châtains retenus par une longue épingle, avec une seule mèche blanche : celle du deuil. Elle n'a pas trente ans. Sa canne de souffleuse rougeoie au bout. Elle marche sans bruit ; c'est le verre qu'on entend.
 
 Son visage reste presque immobile, mais des larmes de verre coulent sans cesse, laissent deux sillons brillants sur ses joues et tintent en touchant le sol. En colère, elles rougeoient comme sorties du four.
 

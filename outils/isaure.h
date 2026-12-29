@@ -3,7 +3,7 @@ static v wl(v p);
 static int rage;static float caB=20,caF=22;
 static void isaureSetup(void){
  biped(28,3.1f,13.5f,5.5f,14.5f,18,8,3.5f);caB=20;caF=22;float ph=T*6.2832f;
- if(an<2){if(an==1){che.x+=1.5f;hed.x+=1.2f;}hed.x+=1.2f;hed.z+=.6f; // tête un peu en avant
+ if(an<2){if(an==1){che.x+=1.5f;hed.x+=1.2f;}hed.x+=.2f;hed.z+=1.1f; // port de tête droit
   float b=an==1?cosf(ph):.25f*sinf(ph);hR=ad(che,V(8-b*1.5f,-8.4f,-6.5f));frame(V(.16f+.05f*b,-.05f,1),V(1,0,0));hL=ad(che,V(an==1?3+3.5f*b:5.5f,an==1?8.6f:4.2f,an==1?-10:-6.5f));}
  if(an==2){ // elle porte la canne à ses lèvres et souffle
   float u=ez(cl(T/.35f,0,1)),w=ez(cl((T-.8f)/.2f,0,1)),k=u*(1-w),bl=T>.4f&&T<.75f?1:0;che.x+=-2*u*(1-bl)+2.5f*bl;hed.x+=1+2*bl;
@@ -38,13 +38,15 @@ static void isaure(v p){int ar=A;float ph=T*6.2832f,wk=an==1;int te=rage?HOT:TEA
   for(int i=0;i<7;i++){float g=(i-3)*.5f;U(cap(p,ad(che,V(-.5f-4.6f*cosf(g),5.4f*sinf(g),4.6f)),ad(che,V(-1.2f-6*cosf(g),6.9f*sinf(g),7+.6f*(i%2))),1.5f,.5f),ar?GLASS:SCALE);}}
  if(ar==1)for(int s=-1;s<2;s+=2)U(cap(p,ad(che,V(2,s*4.4f,4)),ad(pel,V(4.6f,s*4.6f,-9)),1.7f,2.1f),NAVY);
  if(ar==2)for(int s=-1;s<2;s+=2){v h=s<0?sR:sL;U(el(p,ad(h,V(0,s*.6f,1.4f)),V(3.7f,3.4f,2.7f)),GLASS);for(int i=0;i<3;i++)U(cap(p,ad(h,V((i-1)*2,s*1.5f,2.6f)),ad(h,V((i-1)*3.2f-1,s*4,8.2f-fabsf(i-1.f)*2)),1,.12f),TEAR);}
- // tête : traits fins, regard baissé
- v h=hed;S(cap(p,che,h,1.9f,1.7f),IVORY,1);S(el(p,h,V(3.9f,3.45f,4.7f)),IVORY,1);S(el(p,ad(h,V(2.6f,0,-3)),V(1.7f,1.9f,1.7f)),IVORY,1.4f);S(cap(p,ad(h,V(3.7f,0,.6f)),ad(h,V(4.6f,0,-1.1f)),.4f,.55f),IVORY,.6f);
- U(cap(p,ad(h,V(3.95f,-.6f,-2.7f)),ad(h,V(3.95f,.6f,-2.7f)),.38f,.38f),CLOTH);
- for(int s=-1;s<2;s+=2){v e=ad(h,V(3.45f,s*1.5f,.35f));U(el(p,e,V(.5f,.7f,.36f)),BLACK);U(cap(p,ad(h,V(3.7f,s*.7f,1.75f)),ad(h,V(3,s*2.4f,1.15f)),.32f,.25f),GREY); // sourcils tristes
-  v a=ad(e,V(.5f,s*.1f,-.5f)),b=ad(h,V(3.7f,s*1.75f,-2)),c=ad(h,V(3,s*1.7f,-4.4f));U(cap(p,a,b,.24f,.3f),te);U(cap(p,b,c,.3f,.42f),te);
-  for(int i=0;i<1;i++){float t=T*(an==1?2:1)+(s>0?.5f:0);t-=floorf(t);if(an!=3)U(sph(p,ad(h,V(3.6f-t*1.2f,s*(1.9f+t*1.3f),-5-t*17)),.8f-.2f*t),te);}}
- // cheveux d'argent, chignon et longue épingle de verre
- S(el(p,ad(h,V(-1.1f,0,1.4f)),V(4.2f,4,4.4f)),SILV,.4f);U(el(p,ad(h,V(-4.6f,0,2.4f)),V(3.1f,3.3f,3)),SILV);U(cap(p,ad(h,V(-5,-6.5f,5.4f)),ad(h,V(-4.4f,6,-.4f)),.5f,.35f),te);U(sph(p,ad(h,V(-5,-6.9f,5.7f)),1.1f),te);
- for(int s=-1;s<2;s+=2){U(cap(p,ad(h,V(1.6f,s*3.3f,2)),ad(h,V(1.5f,s*3.9f,-5)),1,.6f),SILV);U(cap(p,ad(h,V(1.5f,s*3.9f,-5)),ad(h,V(.6f,s*4.4f,-10)),.6f,.2f),SILV);}
+ // tête : visage jeune et lisse, mâchoire fine
+ v h=hed;S(cap(p,che,h,1.7f,1.5f),IVORY,1);S(el(p,ad(h,V(0,0,.5f)),V(3.8f,3.4f,4.1f)),IVORY,1);S(el(p,ad(h,V(1.7f,0,-2.4f)),V(2,2,2.1f)),IVORY,2.2f);S(cap(p,ad(h,V(3.55f,0,.2f)),ad(h,V(4.05f,0,-.8f)),.28f,.4f),IVORY,.7f);
+ U(el(p,ad(h,V(3.55f,0,-2.35f)),V(.42f,.85f,.4f)),REDC);
+ for(int s=-1;s<2;s+=2){v e=ad(h,V(3.3f,s*1.5f,.15f));U(el(p,e,V(.55f,.82f,.6f)),BLACK);U(sph(p,ad(h,V(3.8f,s*1.6f,.35f)),.24f),te);U(cap(p,ad(h,V(3.72f,s*.8f,1.75f)),ad(h,V(2.95f,s*2.3f,1.5f)),.2f,.14f),AUB);
+  v a=ad(e,V(.4f,s*.1f,-.6f)),b=ad(h,V(3.35f,s*1.75f,-1.9f)),c=ad(h,V(2.5f,s*1.75f,-3.9f));U(cap(p,a,b,.24f,.3f),te);U(cap(p,b,c,.3f,.42f),te);
+  {float t=T*(an==1?2:1)+(s>0?.5f:0);t-=floorf(t);if(an!=3)U(sph(p,ad(h,V(3.4f-t*1.2f,s*(1.9f+t*1.3f),-4.6f-t*17)),.8f-.2f*t),te);}}
+ // longs cheveux châtains, demi-chignon tenu par l'épingle, une mèche blanche
+ {float w=wk?1.4f*sinf(ph):.3f*sinf(ph);S(el(p,ad(h,V(-1.1f,0,1.5f)),V(4.1f,3.95f,4.2f)),AUB,.3f);U(el(p,ad(h,V(-4,0,3.4f)),V(2.5f,2.7f,2.4f)),AUB);
+  S(cap(p,ad(h,V(-2.6f,-1.6f,0)),ad(h,V(-5.4f-(wk?2:0),-2.2f+w,-13)),2.7f,1.1f),AUB,1.5f);S(cap(p,ad(h,V(-2.6f,1.6f,0)),ad(h,V(-5.6f-(wk?2.4f:0),2.4f+w,-15)),2.7f,1),AUB,1.5f);
+  U(cap(p,ad(h,V(-4.4f,-6,6)),ad(h,V(-3.8f,5.6f,1.2f)),.45f,.3f),te);U(sph(p,ad(h,V(-4.4f,-6.4f,6.3f)),1),te);
+  for(int s=-1;s<2;s+=2){int m=s<0?SILV:AUB;U(cap(p,ad(h,V(2.1f,s*2,3.7f)),ad(h,V(1.7f,s*3.5f,-.8f)),.85f,.75f),m);U(cap(p,ad(h,V(1.7f,s*3.5f,-.8f)),ad(h,V(2.2f,s*3.7f,-8)),.75f,.2f),m);}}
 }

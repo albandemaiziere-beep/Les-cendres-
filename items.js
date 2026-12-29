@@ -61,6 +61,25 @@ export const ESSENTIALS = [
   { name: 'Alliance des Trois Mains', type: 'ring', min: 1, class: 'barbare', damage: 6, skill: 12, twinCircle: 1 },
   { name: 'Souffle d’Orvain', type: 'amulet', min: 1, class: 'barbare', mana: 30, manaRegen: 1.5, breathFree: 1 }
 ];
+const OWN = 'souffleuse';
+const CANES = [
+  { name: 'Canne de fer', type: 'weapon', look: 1, min: 1, class: OWN, damage: 4, mana: 6 },
+  { name: 'Canne de cuivre', type: 'weapon', look: 2, min: 3, class: OWN, damage: 8, manaRegen: 0.5 },
+  { name: 'Canne d’obsidienne', type: 'weapon', look: 3, min: 8, class: OWN, damage: 16, skill: 6 },
+  { name: 'Canne de maître verrier', type: 'weapon', look: 1, min: 5, class: OWN, damage: 12, haste: 8 }
+];
+const CANE_UNIQUES = [
+  { name: 'La Siffleuse', power: 'killHeal', type: 'weapon', look: 2, min: 4, class: OWN, damage: 11, haste: 15, killHeal: 5 },
+  { name: 'Col-de-Cygne', power: 'fireDeath', type: 'weapon', look: 1, min: 6, class: OWN, damage: 14, mana: 20, fireDeath: 60 }
+];
+const TEARS = [
+  { name: 'Canne du Premier Souffle', type: 'weapon', look: 3, min: 1, class: OWN, damage: 22, skill: 18, tripleDrop: 1 },
+  { name: 'Robe aux Mille Éclats', type: 'armor', look: 2, min: 1, class: OWN, defense: 12, hp: 35, mana: 20, crackSkin: 1 },
+  { name: 'Épingle d’Aube', type: 'helm', look: 0, min: 1, class: OWN, defense: 5, mana: 25, critical: 6, dawn: 1 },
+  { name: 'Pas de Cristal', type: 'boots', min: 1, class: OWN, defense: 5, speed: 16, glassTrail: 1 },
+  { name: 'Anneau Creux', type: 'ring', min: 1, class: OWN, mana: 15, skill: 12, twinBubble: 1 },
+  { name: 'Larme qui ne tombe pas', type: 'amulet', min: 1, class: OWN, mana: 30, manaRegen: 1.5, longMirror: 1 }
+];
 export const CLASS_LABELS = Object.fromEntries(Object.entries(CLASSES).map(([id, c]) => [id, c.label]));
 
 // Propriétés aléatoires : clé, suffixe, valeur selon le niveau, emplacements possibles.
@@ -99,8 +118,14 @@ export const STAT_LABELS = {
   killHeal: v => `Rend ${v} vie par ennemi vaincu`,
   bossDamage: v => `+${v} % de dégâts contre les boss`,
   fireDeath: v => `Un ennemi qui meurt en brûlant explose (${v} % des dégâts)`,
-  twinWave: () => 'L’Onde de cendre part en trois vagues',
-  dashHaste: v => `Ruée du veilleur : recharge réduite de ${v} %`,
+  twinWave: () => lootClass === 'souffleuse' ? 'L’Éventail d’éclats part aussi dans son dos' : 'L’Onde de cendre part en trois vagues',
+  dashHaste: v => `${lootClass === 'souffleuse' ? 'Bulle' : 'Ruée du veilleur'} : recharge réduite de ${v} %`,
+  tripleDrop: () => 'Sur une cible vitrifiée, la Goutte ardente se divise en trois',
+  crackSkin: () => 'La Fêlure répare la Peau de verre, gratuite pendant 5 s',
+  dawn: () => 'Les ennemis vitrifiés brillent et subissent 25 % de dégâts en plus',
+  glassTrail: () => 'Vos pas sèment du verre qui ralentit',
+  twinBubble: () => 'La Bulle enferme deux ennemis',
+  longMirror: () => 'Le Reflet dure 3 s de plus et répète aussi la Fêlure',
   braiseSplash: v => `Coup de braise frappe aussi les voisins (${v} % des dégâts)`,
   secondWind: v => `Un coup mortel vous laisse ${v} % de vie, une fois par minute`,
   scorieDouble: () => 'Peau de scorie protège deux fois plus',
@@ -112,8 +137,19 @@ export const STAT_LABELS = {
 export const TYPE_LABELS = { weapon: 'Arme', armor: 'Armure', helm: 'Casque', boots: 'Bottes', ring: 'Anneau', ring2: 'Anneau', amulet: 'Amulette' };
 export const SLOTS = ['weapon', 'armor', 'helm', 'boots', 'ring', 'ring2', 'amulet'];
 
-const CATALOG = [...BASES, ...UNIQUES, ...ESSENTIALS];
+const CATALOG = [...BASES, ...UNIQUES, ...ESSENTIALS, ...CANES, ...CANE_UNIQUES, ...TEARS];
 const byName = new Map(CATALOG.map((entry, icon) => [entry.name, { ...entry, icon }]));
+BASES.push(...CANES); UNIQUES.push(...CANE_UNIQUES); ESSENTIALS.push(...TEARS); // après le numéro des icônes
+for (const list of [BASES, UNIQUES]) for (const entry of list) if (entry.type === 'weapon') entry.class ||= 'barbare';
+
+// Le butin s'adapte au héros en jeu : chacun trouve les armes et les Essentiels de sa classe.
+let lootClass = 'barbare';
+export const setLootClass = id => { lootClass = id; };
+const suits = entry => !entry.class || entry.class === lootClass;
+export const uniquesFor = () => UNIQUES.filter(suits);
+export const essentialsFor = () => ESSENTIALS.filter(suits);
+// Une arme trouvée avant les classes appartient au Barbare.
+export const ownerOf = item => item.class || (item.type === 'weapon' ? baseOf(item).class || 'barbare' : null);
 export const baseOf = item => byName.get(item.base) || byName.get(item.name)
   || byName.get(item.type === 'armor' ? 'Manteau rapiécé' : 'Hache ébréchée');
 
@@ -126,7 +162,7 @@ export function makeUnique(name, random = Math.random) {
 }
 
 export function makeEssential(type, random = Math.random) {
-  const entry = ESSENTIALS.find(e => e.type === type);
+  const entry = essentialsFor().find(e => e.type === type);
   return { name: entry.name, base: entry.name, type, class: entry.class, quality: 'essentiel', ...statsOf(entry), id: newId(random) };
 }
 
@@ -134,14 +170,14 @@ export function makeEssential(type, random = Math.random) {
 export function rollItem(level, random, luck = 0, find = 0, forced = null) {
   luck = Number(luck);
   if (!forced && random() < (0.007 + luck * 0.035) * (1 + find / 100)) {
-    const pool = UNIQUES.filter(u => u.min <= level + 1 && u.name !== 'Bandeau d’Orvain');
+    const pool = uniquesFor().filter(u => u.min <= level + 1 && u.name !== 'Bandeau d’Orvain');
     if (pool.length) return makeUnique(pool[Math.floor(random() * pool.length)].name, random);
   }
   // Le type d'abord, puis une base plutôt proche du niveau.
   const wanted = forced?.base && BASES.find(b => b.name === forced.base);
   const types = ['weapon', 'weapon', 'armor', 'armor', 'helm', 'boots', 'ring', 'amulet'];
   const type = wanted?.type || forced?.type || types[Math.floor(random() * types.length)];
-  const bases = BASES.filter(b => b.type === type && b.min <= level + 1);
+  const bases = BASES.filter(b => b.type === type && suits(b) && b.min <= level + 1);
   const base = wanted || bases[Math.max(Math.floor(random() * bases.length), Math.floor(random() * bases.length))];
   const roll = random() + luck * 0.35 + find / 400;
   const quality = forced?.quality || (roll > 0.87 ? 'rare' : roll > 0.5 ? 'magique' : 'normal');
