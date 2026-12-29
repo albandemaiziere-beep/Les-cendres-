@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.1
+# Les Cendres — Version 1.2
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -31,6 +31,7 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `audio.js`, `sons.mp3`, `sons.json` : bruitages, ambiances et musique générative.
 - `outils/` : sources des figurines (`s.c`) et des sons (`sons.py`), inutiles pour jouer.
 - `essai.js` : mode test, activable dans « Son et image » ; il utilise une copie du héros.
+- `visee.js` : choix de l'ennemi visé et zones touchées.
 - `skills.js` : attributs, compétences et leur équilibrage.
 - `camp.js` : campement, prix, stock de la marchande.
 - `dungeon.js` : génération de la Fonderie engloutie.
@@ -39,6 +40,13 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.2
+
+- Coup de braise : reste armé six secondes en marchant et part dès qu'un ennemi est à portée d'arme.
+- L'ennemi visé est toujours marqué, même au joystick.
+- Boutons allumés quand la compétence toucherait quelqu'un.
+- Garder le doigt sur un bouton montre la zone touchée ; relâcher lance, glisser dehors annule.
 
 ## Nouveautés 1.1
 - Matières refaites sur toutes les figurines et tous les décors : tissage, rouille, bois veiné, pierre fendue, boue.
