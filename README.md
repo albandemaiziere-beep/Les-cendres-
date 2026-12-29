@@ -150,14 +150,14 @@ Chaque classe a ses compétences dominantes : on ne cherche pas à égaliser tou
 
 ## Vision : l'être parfait et la voie de l'élévation
 
-Rien de ceci n'est codé. Sauf « La transmission » et « L'apprentissage », décidés, ce sont des pistes à trancher. Les noms marqués * sont provisoires.
+Rien de ceci n'est codé. Sauf « La transmission », « L'apprentissage » et « Les marques », décidés, ce sont des pistes à trancher. Les noms marqués * sont provisoires.
 
 L'être parfait réunirait cinq qualités. Chaque classe en incarne une, et la maîtrise mieux que toutes les autres.
 
 | Qualité | Classe | Façon de jouer |
 | --- | --- | --- |
 | Force | Barbare (existe) | Au contact, encaisse, fonce |
-| Magie | Souffleuse de verre* | À distance, façonne feu et verre en fusion, fragile |
+| Magie | [Souffleuse de verre](docs/souffleuse.md)* | À distance, façonne feu et verre en fusion, fragile |
 | Sagesse | Lampiste* | Protège et punit par la lumière : zones, boucliers, soins |
 | Fourberie | Fossoyeur* | Pièges, malédictions, morts relevés à son service |
 | Beauté | Danseuse des cendres* | Grâce et charme : esquive, vitesse, ennemis retournés contre les leurs |
@@ -188,9 +188,18 @@ Conséquence : avec cinq classes, un héros n'atteint l'élévation que si les q
 
 Lien avec le principe des classes : une classe garde sa domination pendant tout le jeu ; seul un héros élevé peut la dépasser, et avec un geste différent.
 
+### Les marques (décidé)
+
+Chaque classe a une marque qui transforme toute compétence reçue. Cela évite de créer 120 versions une par une.
+
+- Barbare, le poids : frappe plus lourd et ébranle.
+- Souffleuse, le verre : laisse des éclats brûlants.
+- Lampiste, la lumière : éclaire, révèle et protège.
+- Fossoyeur, la terre : revient une seconde fois, plus tard.
+- Danseuse, l'élan : s'enchaîne et se fait en mouvement.
+
 ### À trancher
 
-- Volume de travail : si chacune des six compétences de cinq classes peut être transmise aux quatre autres, cela fait 120 versions à créer. Piste : une marque par classe élève (le verre, la lumière…) qui transforme toute compétence reçue.
 - Qui choisit la compétence transmise, et le choix est-il définitif ?
 - Terminer une classe une seconde fois permet-il une seconde transmission ?
 - Quel prix : or et larmes, un Essentiel sacrifié, des niveaux perdus, une épreuve par qualité ?
