@@ -239,6 +239,41 @@ S['vent']=[boucle(bp(noise(d),150,420)*1.6*lent(d,1,.7,(6,3.7))+bp(noise(d),520,
 S['fonderie']=[boucle(rever(lp(noise(d),95)*4*lent(d,1,.3,(6,4.5))+np.sin(2*np.pi*41*T(d))*.5+np.sin(2*np.pi*61.7*T(d)+np.sin(T(d)*.9))*.35+at([(s,modal([f*r for r in METAL],2.6,5)*.22) for s,f in ((2,71),(6.4,93),(9.7,64))]+[(d,np.zeros(10))])[:int(d*SR)],3,.4)[:int(d*SR)])*.7]
 S['mer']=[boucle(lp(noise(d),170)*2.6*lent(d,.5,1.2,(6,4))+sweepf(noise(d),420,520,.9)*1.3*np.clip(lent(d,-.2,1.3,(6,4)),0,2)+hp(noise(d),2500)*.16*np.clip(lent(d,-.35,1.2,(6,4)),0,2)+at([(3.1,modal([196*r for r in CLOCHE],3,5)*.12),(9.4,modal([196*r for r in CLOCHE],3,5)*.09),(d,np.zeros(10))])[:n_])*.65]
 S['cale']=[boucle(rever(lp(noise(d),120)*3.2*lent(d,1,.4,(6,4.5))+at([(s_,voix(1.1,R.uniform(42,58),R.uniform(60,86),[(520,1),(1150,.8),(2300,.4)],1.5,.2)*.4) for s_ in (1.2,4.9,7.7,10.6)]+[(s_,np.sin(2*np.pi*np.cumsum(np.linspace(800,1500,int(.07*SR)))/SR)*env(.07,.003,3)*.3) for s_ in (2.6,6.1,9.3,11.8)]+[(d,np.zeros(10))])[:n_],2.4,.4)[:n_])*.7]
+# ---- la Souffleuse de verre : souffle, verre qui chante, verre qui casse (ajoutés à la fin : les autres sons ne changent pas)
+VERRE=[1,2.32,4.25,6.63]
+def verre(f,d,k=5,b=.5): return modal([f*r for r in VERRE],d,k,.006,b)
+def eclat_(): return verre(R.uniform(900,2600),R.uniform(.06,.24),6,.6)
+def frotte(f,d,sh): # verre frotté au doigt : un ton pur qui enfle et tremble
+    t=T(d); v=1+.18*np.sin(2*np.pi*5.2*t); e=np.interp(t/d,*sh)
+    return sum(a*np.sin(2*np.pi*f*m*t+.4*np.sin(2*np.pi*5.2*t)) for m,a in ((.5,.45),(1,1),(2.01,.22),(3.02,.07)))*e*v
+@son('perle',4)
+def _(): d=R.uniform(.17,.22); return rever(at([(0,sweepf(noise(d),420,1500,1.5)*np.sin(np.pi*np.linspace(0,1,int(d*SR)))**1.4*1.5),(0,sub(170,85,.12,5,2)*.5),(d*.6,verre(R.uniform(620,760),.22,6)*.5)]),.5,.14)
+@son('goutteVerre',3)
+def _(): return rever(at([(0,sweepf(noise(.3),300,1100,1.2)*env(.3,.05,3)*1.4),(.05,np.sin(2*np.pi*np.cumsum(np.linspace(150,340,int(.16*SR)))/SR)*env(.16,.01,3.5)*1.1),(.12,verre(R.uniform(480,540),.5,5)*.7),(.1,grains(.35,10,braise,1.4,.35))]),.8,.2)
+@son('eventail',3)
+def _(): return rever(at([(0,sweepf(noise(.34),700,3000,1.3)*env(.34,.03,4)*1.2),(0,sub(150,70,.18,4,2.5)*.8),(.03,grains(.42,20,eclat_,1.3,.55))]),.8,.2)
+@son('eclat',4)
+def _(): return rever(at([(0,corps(96,.2)*1.1),(0,hp(noise(.05),1100)*env(.05,.0006,4)*1.5),(0,verre(R.uniform(560,700),.4,6)*.7),(.01,grains(.75,34,eclat_,1.9,.8))]),1.1,.26,3600)
+@son('vitrifie',3)
+def _(): f=R.uniform(700,820); return rever(at([(0,grains(.34,14,lambda:verre(R.uniform(1300,2700),.07,6,.5),.7,.4)),(.1,frotte(f,.6,([0,.3,1],[0,1,0]))*.55)]),1.2,.32,4200)
+@son('felure',2)
+def _(): return rever(at([(0,frotte(587,.62,([0,.75,.96,1],[0,.8,1,0]))*.9),(.1,frotte(880,.52,([0,.9,1],[0,1,0]))*.5),(.58,sub(150,38,.7,3,4)*1.4),(.58,hp(noise(.06),900)*env(.06,.0006,4)*1.6),(.59,grains(1.1,60,eclat_,1.8,.9)),(.6,verre(440,1.1,4)*.6)]),2.1,.36,3800)
+@son('bulle',2)
+def _(): d=.62; t=T(d); return rever(at([(0,lp(noise(d),700)*np.sin(np.pi*t/d)**1.5*1.6),(.12,np.sin(2*np.pi*np.cumsum(210+190*(t/d)+22*np.sin(2*np.pi*9*t))/SR)*np.sin(np.pi*t/d)*.9),(.5,frotte(660,.5,([0,.2,1],[0,1,0]))*.35)]),1,.25)
+@son('reflet',2)
+def _(): x=at([(0,verre(392,1,4)),(.09,verre(587,.9,4)*.7),(.05,grains(.6,14,eclat_,1,.35))])[::-1]; return rever(at([(0,x*np.linspace(.2,1,len(x))),(len(x)/SR-.02,verre(392,.9,4)*.8)]),1.8,.4,4200)
+@son('larme',5)
+def _(): return rever(at([(0,verre(R.uniform(1150,1700),R.uniform(.12,.22),6,.45)),(0,lp(noise(.02),1800)*env(.02,.001,5)*.4)]),.7,.22,4200)
+@son('colere')
+def _(): return rever(at([(0,voix(1.25,250,430,[(720,1),(1350,.7),(2900,.35)],.35,.5,.05,6.5,1.3,([0,.15,.75,1],[0,.55,1,0]))*1.1),(.1,frotte(440,1.2,([0,.9,1],[0,1,0]))*.4),(.95,sub(150,34,1.1,2.8,4.5)*1.6),(.95,sweepf(noise(1.2),2600,300,.9,.6)*env(1.2,.01,3.5)*1.7),(.97,grains(1.1,50,eclat_,1.6,.7))]),2.4,.36,3600)
+@son('apaisement')
+def _(): return rever(at([(0,frotte(587,1.1,([0,.15,1],[0,1,0]))*.7),(.4,frotte(440,1.4,([0,.2,1],[0,1,0]))*.7),(.5,lp(noise(1.1),500)*env(1.1,.3,3)*.9),(1.2,verre(1400,.3)*.25)]),2.4,.45)
+@son('vapeur',2)
+def _(): d=1.75; t=T(d); w=np.minimum(1,t/.12)*np.minimum(1,(d-t)/.4); return rever(at([(0,(sweepf(noise(d),520,900,.9)*1.8+hp(noise(d),2600)*.35+lp(noise(d),180)*2)*w),(.1,grains(1.5,70,lambda:verre(R.uniform(1500,3000),.05,6,.5),1,.3)),(0,sub(90,55,.6,3,3)*.8)]),1.2,.25,4000)
+@son('blesseIsaure',3)
+def _(): f=R.uniform(265,300); return rever(at([(0,corps(95,.15)*.7),(.02,voix(.26,f*1.2,f*.82,[(700,1),(1300,.6),(2850,.25)],.3,.4)*1.2),(.02,grains(.25,6,eclat_,1.6,.3))]),.5,.14)
+@son('mortIsaure')
+def _(): return rever(at([(0,voix(1.2,340,170,[(680,1),(1200,.7),(2800,.25)],.25,.6,.03,5.5)*1.1),(.9,grains(1.2,48,eclat_,1.5,.8)),(.9,corps(70,.35)),(1.3,frotte(392,1.5,([0,.2,1],[0,1,0]))*.45)]),2.6,.45,3600)
 if __name__=='__main__':
     out=[np.zeros(int(.5*SR))]; out[0][int(.2*SR):int(.2*SR)+12]=np.tile([.95,-.95],6); pos=.5; man={}   # clic repère à 0,2 s
     for n,l in S.items():

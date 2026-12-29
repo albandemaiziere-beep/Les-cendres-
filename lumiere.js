@@ -3,9 +3,9 @@
 import { CELL, isFloor, isSeen, isVisible } from './grid.js';
 
 // Lumière ambiante de chaque lieu (ce que l'on voit sans aucune source).
-const AMBIENT = { camp: [104, 88, 92], landes: [94, 102, 126], greve: [108, 124, 134], donjon: [30, 29, 40], cale: [36, 33, 36] };
+const AMBIENT = { camp: [104, 88, 92], campFroid: [48, 60, 104], landes: [94, 102, 126], greve: [108, 124, 134], donjon: [30, 29, 40], cale: [36, 33, 36] };
 const TORCH = [255, 214, 160], FIRE = [255, 146, 62], EMBER = [255, 104, 34], SEA = [150, 235, 215], CANDLE = [255, 188, 104];
-const zoneOf = w => w.camp ? 'camp' : w.region === 'cote' ? (w.grid ? 'cale' : 'greve') : w.grid ? 'donjon' : 'landes';
+const zoneOf = w => w.camp ? w.cold ? 'campFroid' : 'camp' : w.region === 'cote' ? (w.grid ? 'cale' : 'greve') : w.grid ? 'donjon' : 'landes';
 
 // type : [couleur, rayon, hauteur, force, étincelles]
 const SOURCES = {
@@ -162,7 +162,7 @@ const SCATTER = {
 const STAINS = { landes: [0, 1, 0, 3], greve: [3, 4, 0], camp: [0, 2, 0], donjon: [2, 3, 2, 5], cale: [3, 0, 1, 2] };
 export function decorate(world) {
   if (world.deco) return;
-  const zone = zoneOf(world), random = Math.random, solid = [...world.scenery, ...world.places];
+  const zone = world.camp ? 'camp' : zoneOf(world), random = Math.random, solid = [...world.scenery, ...world.places];
   world.deco = []; world.stains = [];
   const floors = world.grid ? [...world.grid.keys()].filter(c => world.grid[c]) : null;
   const point = edge => {

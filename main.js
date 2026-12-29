@@ -9,6 +9,8 @@ import { CLASSES, classOf } from './classes.js';
 import { cheats, sections } from './essai.js';
 import { adviseBuild } from './conseil.js';
 import { createGlass } from './verre.js';
+import { SEATS, lateScene, moodOf, owesTalk, vowOf } from './choix.js';
+import { BOSS_WORDS, REACTIONS, chatter, epilogue, isaureName, linesFor, makePeace } from './isaure.js';
 import { load, loadAll } from './sprites.js';
 import { FAMILIES, FURNACE, TRAITS, makeEnemy } from './monsters.js';
 import { createDungeon } from './dungeon.js';
@@ -350,34 +352,61 @@ function updateQuest() { $('questText').textContent = questLine(); refreshCamp()
 function refreshCamp() {
   if (!camp) return;
   const q = quest(), s = character.quest;
-  for (const p of camp.places) if (p.kind === 'npc') p.mark = q && q.giver === p.who && s.state !== 'active' ? s.state : null;
+  const mood = moodOf(character); camp.cold = mood === 'froid';
+  for (const p of camp.places) if (SEATS[p.who]) [p.x, p.y] = SEATS[p.who][mood] || SEATS[p.who][''];
+  for (const p of camp.places) if (p.kind === 'npc') p.mark = p.who === 'ilse' && owesTalk(character) ? 'ready' : q && q.giver === p.who && s.state !== 'active' ? s.state : null;
   if (character.crucible && !camp.places.some(p => p.kind === 'crucible')) camp.places.push({ ...CRUCIBLE });
 }
 
 function talkTo(who) {
   const q = quest(), s = character.quest;
+  if (who === 'ilse' && owesTalk(character)) return speak(who, lateScene(linesFor(character, QUESTS[5], 'done')), null, 'D’accord', 'coulee');
   if (q && q.giver === who) {
-    if (s.state === 'offer') return speak(who, q.offer, () => {
+    if (s.state === 'offer') return speak(who, linesFor(character, q, 'offer'), () => {
       s.state = 'active'; s.count = 0; play('quete'); say(`Nouvelle quête : ${q.title}.`);
       s.count = Math.min(q.need, already(q.event));
-      if (s.count >= q.need) { s.state = 'ready'; persist(); updateQuest(); return speak(who, ['Attends… c’est déjà fait ? Alors tu mérites ce qui suit.', ...q.done], () => reward(q), 'Terminer'); }
+      if (s.count >= q.need) { s.state = 'ready'; persist(); updateQuest(); return speak(who, ['Attends… c’est déjà fait ? Alors tu mérites ce qui suit.', ...linesFor(character, q, 'done')], () => reward(q), 'Terminer', q.id); }
       persist(); updateQuest();
     }, 'Accepter');
-    if (s.state === 'ready') return speak(who, q.done, () => reward(q), 'Terminer');
-    return speak(who, [q.idle]);
+    if (s.state === 'ready') return speak(who, linesFor(character, q, 'done'), () => reward(q), 'Terminer', q.id);
+    return speak(who, linesFor(character, q, 'idle'));
   }
-  if (!q && who === 'ilse') return speak(who, [TALK.epilogue]);
-  const lines = TALK[who]; speak(who, [lines[Math.floor(Math.random() * lines.length)]]);
+  if (!q && who === 'ilse' && moodOf(character) === 'froid') return speak(who, makePeace(character), null, 'Au revoir', 'gardienne');
+  if (!q && who === 'ilse') return speak(who, [epilogue(character, TALK.epilogue)]);
+  const lines = chatter(character, who, TALK[who]); speak(who, [lines[Math.floor(Math.random() * lines.length)]]);
 }
 
-function speak(who, lines, after = null, last = 'Au revoir') {
-  let i = 0; stopStick(); keys = {};
-  $('portrait').style.backgroundPosition = `${-PEOPLE[who].portrait * 120}px 0`;
-  $('speaker').textContent = PEOPLE[who].name;
-  const line = () => { $('speech').textContent = lines[i]; $('talkNext').textContent = i < lines.length - 1 ? 'Continuer' : last; };
-  $('talkNext').onclick = () => { if (++i < lines.length) return line(); hide('talkOverlay'); after?.(); };
-  $('talkLater').classList.toggle('hidden', last !== 'Accepter');
-  line(); show('talkOverlay');
+// topic : quête dont on garde la réponse, si le dialogue propose un choix.
+function speak(who, lines, after = null, last = 'Au revoir', topic = null) {
+  const queue = [...lines], next = $('talkNext'), other = $('talkLater'), close = () => hide('talkOverlay');
+  stopStick(); keys = {};
+  const portrait = (n, name) => { $('portrait').style.backgroundPosition = `${-n * 120}px 0`; $('speaker').textContent = name; };
+  const step = () => {
+    const line = queue.shift();
+    if (line === undefined) { close(); after?.(); return; }
+    if (line.choice) {
+      const glassy = glass.active(); if (glassy) portrait(3, `${isaureName(character)}, souffleuse de verre`); else $('speaker').textContent = 'Votre réponse';
+      $('speech').replaceChildren(...line.choice.map(([label, , , hint]) => { const p = document.createElement('div'), b = document.createElement('b'); p.className = 'option'; b.textContent = label; p.append(b, ` : ${hint}`); return p; }));
+      next.classList.remove('on');
+      line.choice.forEach(([label, key, more], i) => {
+        const b = i ? other : next; b.textContent = label; b.classList.remove('hidden');
+        b.disabled = true; setTimeout(() => { b.disabled = false; }, 800); // évite un choix par accident en enchaînant les répliques
+        b.onclick = () => {
+          if (topic) character.choices[topic] = key;
+          persist(); updateHud(); refreshCamp(); play('quete');
+          const vow = topic === 'coulee' && vowOf(character); if (vow) say(`${vow.name} : ${vow.text}.`);
+          queue.unshift(...more); step();
+        };
+      });
+      return;
+    }
+    const angry = line.startsWith('—! '), mine = angry || line.startsWith('— ');
+    if (mine) { portrait(angry ? 4 : 3, `${isaureName(character)}, souffleuse de verre`); play('larme', { gain: 0.8 }); } else { const by = line.startsWith('@') ? line.slice(1, line.indexOf(' ')) : who; portrait(PEOPLE[by].portrait, PEOPLE[by].name); }
+    $('speech').textContent = mine ? line.slice(angry ? 3 : 2) : line.startsWith('@') ? line.slice(line.indexOf(' ') + 1) : line;
+    next.classList.add('on'); next.textContent = queue.length ? 'Continuer' : last; next.onclick = step;
+    other.textContent = 'Plus tard'; other.onclick = close; other.classList.toggle('hidden', last !== 'Accepter');
+  };
+  step(); show('talkOverlay');
 }
 
 function give(item) {
@@ -409,7 +438,7 @@ function openJournal(page = null) {
   stopStick(); keys = {};
   const box = $('journal'), q = quest(); box.replaceChildren();
   const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
-  const entry = i => { add('strong', PAGES[i][0], 'item-rare'); add('p', PAGES[i][1]); };
+  const entry = i => { add('strong', PAGES[i][0], 'item-rare'); add('p', PAGES[i][1]); if (glass.active()) add('p', `${isaureName(character)} : « ${REACTIONS[i]} »`, 'props'); };
   if (page !== null) { add('div', `Registre d'Orvain, page ${page + 1} sur ${PAGES.length}`, 'sub'); entry(page); }
   else {
     if (q) { add('strong', q.title, 'item-rare'); add('p', questLine()); } else add('p', 'Le battant est au camp. Il reste à trouver du bronze et une hauteur. La suite viendra.');
@@ -476,7 +505,7 @@ function renderForge(note = '') {
     };
   };
   const heat = item.temper || 0;
-  if (heat < MAX_TEMPER) { const g = temperGain(item); action('temper', `Attiser (${STAT_LABELS[g.key](g.amount)})`, TEMPER_COST[heat], () => { temper(item); progress('temper'); return `${titleOf(item)} rougeoie.`; }); }
+  if (heat < MAX_TEMPER) { const g = temperGain(item); action('temper', `Attiser (${STAT_LABELS[g.key](g.amount)})`, Math.max(1, TEMPER_COST[heat] - (vowOf(character)?.cheapTemper || 0)), () => { temper(item); progress('temper'); return `${titleOf(item)} rougeoie.`; }); }
   else add('div', 'Attisé au maximum.', 'sub');
   if (character.bossKills >= UNLOCK.recast && (item.quality === 'magique' || item.quality === 'rare')) {
     action('recast', heat ? 'Refondre (perd son attisage)' : 'Refondre ses propriétés', recastCost(item), () => { from[selected.key] = recast(item, character.level); return 'Le métal a pris une autre forme.'; }, true);
@@ -714,7 +743,7 @@ function closeInventory() { $('inventoryOverlay').classList.add('hidden'); }
 /* ---------- Fiche du héros ---------- */
 function renderHero() {
   const d = derive(character);
-  $('heroStats').textContent = `Dégâts ${d.damage} · Critique ${d.critical} % · Vitesse +${d.haste} % · Défense ${d.defense} · Vie ${d.maxHp} · Mana ${d.maxMana}`;
+  $('heroStats').textContent = `Dégâts ${d.damage} · Critique ${d.critical} % · Vitesse +${d.haste} % · Défense ${d.defense} · Vie ${d.maxHp} · Mana ${d.maxMana}${vowOf(character) ? ` · ${vowOf(character).name} : ${vowOf(character).text}` : ''}`;
   $('attrTitle').textContent = `Attributs — ${character.attributePoints} à répartir`;
   $('skillTitle').textContent = `Compétences — ${character.skillPoints} à répartir`;
   $('attributes').replaceChildren(...Object.entries(attributesOf(character)).map(([id, a]) => {
@@ -885,7 +914,7 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = f
 function ignite(enemy, power) { enemy.burn = 3; enemy.burnDamage = Math.max(1, Math.round(derive(character).damage * power * (1 + derive(character).skill / 100))); }
 
 function startSwing(at) {
-  player.swingTime = 0.34 / (1 + derive(character).haste / 200); player.swing = player.swingTime; play(player.look.weapon === 2 && !glass.active() ? 'elanLourd' : 'elan', glass.active() ? { rate: 1.5, gain: 0.5 } : {}); if (glass.active()) player.swing = player.swingTime *= 1.25;
+  player.swingTime = 0.34 / (1 + derive(character).haste / 200); player.swing = player.swingTime; if (!glass.active()) play(player.look.weapon === 2 ? 'elanLourd' : 'elan'); if (glass.active()) player.swing = player.swingTime *= 1.25;
   if (at) { const dx = at.x - player.x, dy = at.y - player.y, d = Math.hypot(dx, dy) || 1; player.dir = { x: dx / d, y: dy / d }; }
   player.facing = at ? player.dir : null;
 }
@@ -920,7 +949,7 @@ function updateGrief() {
   put('griefOn', on, v => $('griefBox').classList.toggle('hidden', !v));
   if (!on) return;
   put('rage', rage > 0, v => $('griefBox').classList.toggle('rage', v));
-  put('grief', `${Math.round(rage > 0 ? rage / 8 * 100 : grief)}%`, v => { $('griefbar').style.width = v; });
+  put('grief', `${Math.round(rage > 0 ? rage / (glass.me.rageFull || 8) * 100 : grief)}%`, v => { $('griefbar').style.width = v; });
   player.rage = rage; player.grief = grief;
 }
 
@@ -1037,7 +1066,7 @@ function hurtPlayer(power, attacker = null) {
   const { defense, thorns, secondWind } = derive(character);
   let damage = Math.max(1, Math.round(power * (0.85 + Math.random() * 0.3) * 20 / (20 + defense)));
   if (glass.active()) damage = glass.absorb(damage);
-  player.hp -= damage; player.flash = 0.15; play(player.hp <= 0 ? 'mortHeros' : 'blesse', { gap: 160 });
+  player.hp -= damage; player.flash = 0.15; play(glass.active() ? player.hp <= 0 ? 'mortIsaure' : 'blesseIsaure' : player.hp <= 0 ? 'mortHeros' : 'blesse', { gap: 160 });
   if (thorns && attacker) damageEnemy(attacker, thorns, false, '#c9d98a');
   floatText(player.x, player.y, `-${damage}`, '#ff7a66');
   if (player.hp <= 0 && secondWind && !(player.wind > 0)) {
@@ -1049,7 +1078,7 @@ function hurtPlayer(power, attacker = null) {
     player.dying = 1.6; player.hp = 0; target = lootTarget = placeTarget = queued = null;
     afterDeath = () => {
       character.gold -= lost; field = null; expedition = []; persist();
-      enterCamp(`Vous êtes tombé. On vous ramène au camp, ${lost} or en moins.`);
+      enterCamp(`Vous êtes tombé${glass.active() ? 'e' : ''}. On vous ramène au camp, ${lost} or en moins.`);
     };
   }
   updateHud();
@@ -1068,7 +1097,7 @@ function walk(dx, dy, speed, dt, goal = null) {
   player.step += moved / (STRIDE * (speed / 145) ** 0.6);
   // Le pied droit touche le sol au début du cycle, le gauche à la moitié.
   const foot = Math.floor(player.step * 2);
-  if (Math.floor(before * 2) !== foot) play(world.grid && world.look !== 'bois' ? 'pasPierre' : 'pasTerre', { rate: foot % 2 ? 0.95 : 1.03, gain: speed < 120 ? 0.75 : 1 });
+  if (Math.floor(before * 2) !== foot) play(world.grid && world.look !== 'bois' ? 'pasPierre' : 'pasTerre', { rate: foot % 2 ? 0.95 : 1.03, gain: (speed < 120 ? 0.75 : 1) * (glass.active() ? 0.45 : 1) }), glass.active() && foot % 2 && play('larme', { gain: 0.16, rate: 0.9 }); // elle marche sans bruit : on entend son verre
   player.moving = moved > 8 * dt;
 }
 
@@ -1136,7 +1165,7 @@ function updateEnemies(dt) {
       e.awake = true;
       if (e.type === 'charognard') sound('belement', e, { rate: e.legend ? 0.6 : e.champion ? 0.75 : 1, gap: 250 });
       if (e.legend) { sound('rugissement', e, { rate: 1.25 }); say(`${e.name} !`); }
-      if (e.boss) { sound(e.type === 'gardienne' ? 'corne' : 'rugissement', e); updateTheme(); }
+      if (e.boss) { sound(e.type === 'gardienne' ? 'corne' : 'rugissement', e); updateTheme(); if (glass.active() && BOSS_WORDS[e.type]) { say(BOSS_WORDS[e.type].replace('Isaure', isaureName(character))); toast = 5; } }
     } else if (!world.grid && d > 480) { e.awake = false; continue; }
     if ((e.voice -= dt) <= 0) { e.voice = 4 + Math.random() * 6; if (IDLE_SOUND[e.type]) sound(IDLE_SOUND[e.type], e, { rate: e.legend ? 0.62 : e.champion ? 0.8 : 1, gap: 400 }); }
     e.veiled = e.ai !== 'support' && alive.some(o => o.ai === 'support' && o.alive && o.awake && !(o.stun > 0) && Math.hypot(o.x - e.x, o.y - e.y) < FAMILIES.pleureuse.veil);
@@ -1460,7 +1489,7 @@ $('menuTest').onclick = () => { const on = !isTesting(); setTesting(on); switchC
 for (const b of document.querySelectorAll('[data-easy]')) b.onclick = () => { character.easy = b.dataset.easy === '1'; persist(); syncMode(); updateHud(); };
 $('bestBuild').onclick = placeBest;
 $('journalBtn').onclick = () => openJournal();
-for (const [button, overlay] of [['closeJournal', 'journalOverlay'], ['closeForge', 'forgeOverlay'], ['talkLater', 'talkOverlay'], ['closeTravel', 'travelOverlay']]) $(button).onclick = () => hide(overlay);
+for (const [button, overlay] of [['closeJournal', 'journalOverlay'], ['closeForge', 'forgeOverlay'], ['closeTravel', 'travelOverlay']]) $(button).onclick = () => hide(overlay);
 for (const id of ['journalOverlay', 'forgeOverlay', 'travelOverlay']) $(id).addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide(id); });
 $('heroBtn').onclick = openHero;
 $('closeHero').onclick = closeHero;
