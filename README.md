@@ -150,7 +150,7 @@ Chaque classe a ses compétences dominantes : on ne cherche pas à égaliser tou
 
 ## Vision : l'être parfait et la voie de l'élévation
 
-Rien de ceci n'est codé. Ce sont des pistes à trancher, pas des décisions. Les noms marqués * sont provisoires.
+Rien de ceci n'est codé. Sauf « La transmission », décidée, ce sont des pistes à trancher. Les noms marqués * sont provisoires.
 
 L'être parfait réunirait cinq qualités. Chaque classe en incarne une, et la maîtrise mieux que toutes les autres.
 
@@ -168,12 +168,22 @@ Les archétypes sont classiques ; noms, histoires, compétences et dessins reste
 
 - Invisible au départ. Elle n'apparaît qu'après avoir terminé le jeu en mode difficile (à créer).
 - Il faut avoir maîtrisé toutes les compétences de sa classe.
-- Le héros apprend alors une compétence de chaque autre classe et devient une version ultime de lui-même. Il reste de sa classe : un Barbare élevé ne joue pas comme une Lampiste élevée.
+- Le héros réunit alors une compétence de chaque autre classe, reçue par transmission, et devient une version ultime de lui-même. Il reste de sa classe : un Barbare élevé ne joue pas comme une Lampiste élevée.
 - Le prix doit faire hésiter, et décourager un héros trop peu avancé.
+
+### La transmission (décidé)
+
+- Il faut avoir terminé le jeu avec une classe pour qu'elle puisse transmettre.
+- Elle transmet une seule compétence, à une seule autre classe.
+- Ce n'est pas un don de maîtrise : l'élève reçoit un apprentissage et doit apprendre la compétence lui-même.
+
+Conséquence : avec cinq classes, un héros n'atteint l'élévation que si les quatre autres, terminées, l'ont toutes choisi comme élève.
 
 ### À trancher
 
-- Faut-il avoir joué les autres classes pour apprendre d'elles, ou un seul héros suffit-il ?
+- Comment l'élève apprend-il : points de compétence, usage au combat, épreuve ? Peut-il égaler le maître ?
+- Qui choisit la compétence transmise, et le choix est-il définitif ?
+- Terminer une classe une seconde fois permet-il une seconde transmission ?
 - Quel prix : or et larmes, un Essentiel sacrifié, des niveaux perdus, une épreuve par qualité ?
 - Il n'y a que trois boutons de compétence : en ajouter un, ou obliger à choisir ?
 - Combien de classes au total, et dans quel ordre ?
