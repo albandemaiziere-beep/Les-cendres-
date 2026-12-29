@@ -4,7 +4,8 @@ import { PEOPLE, QUESTS, PAGES, TALK } from './story.js';
 import { MAX_TEMPER, TEMPER_COST, IMPRINT_COST, UNLOCK, meltValue, recastCost, temperGain, temper, recast, imprint, FUSION, fusionOdds, fuse } from './forge.js';
 import { unlock, play, setTheme, setVolume, volume } from './audio.js';
 import { SKILLS, ATTRIBUTES, MAX_RANK, POINTS_PER_LEVEL, skillAt, lockReason, learn, freshBuild } from './skills.js';
-import { loadCharacter, saveCharacter } from './persistence.js';
+import { loadCharacter, saveCharacter, isTesting, setTesting, copyRealCharacter } from './persistence.js';
+import { cheats, sections } from './essai.js';
 import { load, loadAll } from './sprites.js';
 import { FAMILIES, FURNACE, TRAITS, makeEnemy } from './monsters.js';
 import { createDungeon } from './dungeon.js';
@@ -58,7 +59,7 @@ addEventListener('resize', resize); resize();
 function mapSpot() { const r = document.querySelector('.top .panel').getBoundingClientRect(); return { x: r.left, y: r.bottom + (H > W ? 58 : 10) }; }
 
 const persist = () => saveCharacter(character);
-const paused = () => ['inventoryOverlay', 'heroOverlay', 'tradeOverlay', 'soundOverlay', 'talkOverlay', 'journalOverlay', 'forgeOverlay', 'travelOverlay'].some(id => !$(id).classList.contains('hidden'));
+const paused = () => ['inventoryOverlay', 'heroOverlay', 'tradeOverlay', 'soundOverlay', 'talkOverlay', 'journalOverlay', 'forgeOverlay', 'travelOverlay', 'testOverlay'].some(id => !$(id).classList.contains('hidden'));
 function say(text) { $('message').textContent = text; toast = 2.7; }
 // Joue un son à l'endroit où il se produit, par rapport au héros.
 function sound(name, o = null, options = {}) {
@@ -163,6 +164,58 @@ function interact(place) {
     enter(field, x, y); say('La brèche se referme derrière vous.');
   };
   else travel = () => { play('passage'); enterCamp('Vous êtes au camp. La brèche vous attend.'); };
+}
+
+/* ---------- Mode test ---------- */
+let speedSum = 0, speedCount = 0, speedWorst = 0;
+function showSpeed(ms) {
+  $('speed').classList.toggle('hidden', !cheats.speed);
+  if (!cheats.speed || ms > 1000) return;
+  speedSum += ms; speedCount++; speedWorst = Math.max(speedWorst, ms);
+  if (speedSum < 500) return;
+  $('speed').textContent = `${Math.round(1000 * speedCount / speedSum)} images/s · pire ${Math.round(speedWorst)} ms · ${quality ? 'élevés' : 'légers'}`;
+  speedSum = speedCount = speedWorst = 0;
+}
+function testGo(place) {
+  if (place === 'camp') { field = null; expedition = []; enterCamp('Retour au camp.'); return; }
+  const coast = ['greve', 'bouee', 'cale', 'maelys'].includes(place);
+  newExpedition(coast ? 'cote' : place === 'landes' ? 'landes' : 'fonderie');
+  if (place === 'orvain' || place === 'cale' || place === 'maelys') changeDepth(1);
+  const beside = (o, gap) => { player.x = o.x + gap; player.y = o.y + gap; moveActor(world, player, 0, 0, 9); updateVision(world, player, true); };
+  if (place === 'orvain' || place === 'maelys') beside(world.boss, 105);
+  if (place === 'bouee') { const buoy = world.places.find(p => p.kind === 'buoy'); world.enemies = world.enemies.filter(e => Math.hypot(e.x - buoy.x, e.y - buoy.y) > 330); beside(buoy, 45); }
+}
+const testApi = {
+  character: () => character, go: testGo,
+  give: item => { const kept = character.inventory.includes(null); if (kept) { character.inventory[character.inventory.indexOf(null)] = item; return `${item.name} est dans le sac.`; } return 'Sac plein.'; },
+  levels: n => { for (let i = 0; i < n; i++) gainXp(xpToNext(character.level) - character.xp); return `Niveau ${character.level}.`; },
+  heal: () => { const d = derive(character); player.hp = d.maxHp; player.mana = d.maxMana; cooldowns = {}; },
+  spawn: (type, champion = false) => {
+    if (world.camp) return say('Pas de monstres au camp.');
+    const e = makeEnemy(type, player.x, player.y, character.level, Math.random, champion), a = Math.random() * Math.PI * 2;
+    moveActor(world, e, Math.cos(a) * 60, Math.sin(a) * 60, e.radius); moveActor(world, e, Math.cos(a) * 45, Math.sin(a) * 45, e.radius);
+    e.awake = true; e.stun = 0.6; load(type); world.enemies.push(e);
+  }
+};
+function renderTest(note = '') {
+  const box = $('testBody'); box.replaceChildren(); $('testNote').textContent = note || 'Copie de votre Barbare : rien ici ne touche à votre vraie partie.';
+  for (const [title, buttons] of sections(testApi)) {
+    const head = document.createElement('div'), row = document.createElement('div'); head.className = 'section-label'; head.textContent = title; row.className = 'tools';
+    for (const b of buttons) {
+      const button = document.createElement('button'); button.className = 'ui-btn' + (b.on ? ' on' : ''); button.textContent = b.label;
+      button.onclick = () => { const text = b.run(); persist(); updateHud(); updateQuest(); if (b.keep) renderTest(typeof text === 'string' ? text : ''); else hide('testOverlay'); };
+      row.append(button);
+    }
+    box.append(head, row);
+  }
+}
+function openTest() { if (!world) return; stopStick(); keys = {}; renderTest(); show('testOverlay'); }
+function switchCharacter() { // recharge le bon personnage, puis revient au camp
+  character = loadCharacter(); chosenSkill = 'braise'; selected = null;
+  $('testBtn').classList.toggle('hidden', !isTesting()); $('speed').classList.add('hidden');
+  $('testToggle').textContent = isTesting() ? 'Quitter le mode test' : 'Activer le mode test'; $('testToggle').classList.toggle('on', isTesting());
+  updateSlots(); if (world) startGame(); else updateHud();
+  updateQuest();
 }
 
 /* ---------- La bouée-cloche : trois vagues, puis un coffre ---------- */
@@ -426,7 +479,7 @@ function updateHud() {
   const points = character.skillPoints + character.attributePoints;
   $('heroBadge').textContent = points; $('heroBadge').classList.toggle('hidden', !points);
   $('xpbar').style.width = character.xp / xpToNext(character.level) * 100 + '%';
-  $('saveinfo').textContent = `Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;
+  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;
 }
 
 function updateMana(d = derive(character)) {
@@ -631,6 +684,7 @@ function roll(power = 1, skill = false) {
 
 function damageEnemy(enemy, amount, critical = false, color = '#f3ead6') {
   if (!enemy.alive) return;
+  if (isTesting() && cheats.strong) amount *= 20;
   const perks = derive(character);
   if (perks.ramBane && enemy.type === 'charognard') amount *= 2;
   const trait = TRAITS[enemy.trait], shell = FAMILIES[enemy.type].shell;
@@ -807,7 +861,7 @@ function updateDash(dt) {
 }
 
 function hurtPlayer(power, attacker = null) {
-  if (travel || player.dying > 0) return;
+  if (travel || player.dying > 0 || (isTesting() && cheats.invincible)) return;
   const { defense, thorns, secondWind } = derive(character);
   const damage = Math.max(1, Math.round(power * (0.85 + Math.random() * 0.3) * 20 / (20 + defense)));
   player.hp -= damage; player.flash = 0.15; play(player.hp <= 0 ? 'mortHeros' : 'blesse', { gap: 160 });
@@ -1093,6 +1147,7 @@ function update(dt) {
 
 function loop(time) {
   if (world) watchSpeed(time - last);
+  if (isTesting()) showSpeed(time - last);
   const dt = Math.min(0.04, (time - last) / 1000 || 0.001); last = time;
   if (world) {
     if (!paused()) update(dt);
@@ -1157,8 +1212,25 @@ for (const kind of ['effets', 'musique']) {
   slider.addEventListener('input', () => setVolume(kind, slider.value / 100));
   slider.addEventListener('change', () => { if (kind === 'effets') play('objet'); });
 }
+// Côté du joystick : les compétences et la potion passent de l'autre côté.
+const STICK_STORE = 'les-cendres-joystick-v1';
+function setStickSide(side) {
+  stopStick(); document.body.classList.toggle('stick-right', side === 'right');
+  for (const b of document.querySelectorAll('[data-stick]')) b.classList.toggle('on', b.dataset.stick === side);
+  try { localStorage.setItem(STICK_STORE, side); } catch { /* réglage non gardé */ }
+}
+let stickSide = 'left';
+try { stickSide = localStorage.getItem(STICK_STORE) === 'right' ? 'right' : 'left'; } catch { /* réglage par défaut */ }
+setStickSide(stickSide);
+for (const b of document.querySelectorAll('[data-stick]')) b.onclick = () => setStickSide(b.dataset.stick);
 for (const b of document.querySelectorAll('[data-image]')) { b.classList.toggle('on', b.dataset.image === graphics); b.onclick = () => setGraphics(b.dataset.image); }
 document.addEventListener('click', e => { if (e.target.closest('button')) play('toucher'); });
+$('testBtn').onclick = openTest;
+$('closeTest').onclick = () => hide('testOverlay');
+$('testOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide('testOverlay'); });
+$('testToggle').onclick = () => { persist(); setTesting(!isTesting()); hide('soundOverlay'); switchCharacter(); if (world) say(isTesting() ? 'Mode test : ouvrez le bouton Test.' : 'Votre vraie partie est de retour.'); };
+$('testCopy').onclick = () => { copyRealCharacter(); hide('testOverlay'); switchCharacter(); say('Copie de votre Barbare remise à neuf.'); };
+$('testBtn').classList.toggle('hidden', !isTesting()); $('testToggle').textContent = isTesting() ? 'Quitter le mode test' : 'Activer le mode test'; $('testToggle').classList.toggle('on', isTesting());
 $('journalBtn').onclick = () => openJournal();
 for (const [button, overlay] of [['closeJournal', 'journalOverlay'], ['closeForge', 'forgeOverlay'], ['talkLater', 'talkOverlay'], ['closeTravel', 'travelOverlay']]) $(button).onclick = () => hide(overlay);
 for (const id of ['journalOverlay', 'forgeOverlay', 'travelOverlay']) $(id).addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide(id); });
