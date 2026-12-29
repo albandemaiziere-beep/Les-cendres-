@@ -44,6 +44,7 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - Six sols redessinés, avec taches, herbes, os, gravats, coquillages et bougies semés au hasard.
 - Éclairage dynamique (`lumiere.js`) : chaque source éclaire la scène, les murs arrêtent la torche.
 - Réglage des graphismes : auto, élevés ou légers.
+- Course du héros refaite : foulée longue, même vitesse, bruit de pas calé sur chaque appui.
 
 ## Nouveautés 1.0
 - Grève aux Épaves : nouvelle région, ouverte après la quête « La dernière coulée ».

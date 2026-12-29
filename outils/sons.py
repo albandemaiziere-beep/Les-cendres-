@@ -226,6 +226,9 @@ def _(): d=2; return rever(at([(0,sweepf(noise(d),180,900,.9,.6)*env(d,.35,3.2)*
 def _(): return rever(at([(0,(lp(noise(1.5),360)*2.6+sweepf(noise(1.5),200,1500,1.2)*1.2)*np.linspace(0,1,int(1.5*SR))**1.6),(1.45,sub(170,30,1.3,2.6,5)*1.7),(1.45,modal([123*r for r in METAL],2.6,4.5)),(1.5,gong(246.9,3)*.7),(1.62,gong(370,3)*.6),(1.45,grains(1.4,70,braise,1.5,.5))]),3,.45)
 @son('fusionRate')
 def _(): return rever(at([(0,(lp(noise(1),360)*2.6)*np.linspace(0,1,int(SR*1))**1.6),(.98,sub(120,30,.7,3.4,4)*1.3),(.98,modal([92*r for r in METAL],.8,7)*.8),(1,sweepf(noise(1.3),3600,900,1.3)*env(1.3,.03,4))]),1.6,.3)
+# ---- pas de course sur la pierre : botte lourde, talon puis semelle, queue courte
+@son('pasPierre',6)
+def _(): f=R.uniform(.92,1.08); return rever(at([(0,sub(118*f,52,.15,4.5,2.2)*1.1),(0,lp(noise(.1),620*f)*env(.1,.004,5)*2.4),(.012,modal([168*f*r for r in PIERRE],.1,8)*.35),(.055,bp(noise(.13),420,1500)*env(.13,.03,4.5)*.55),(.06,sub(84*f,46,.09,5,2)*.45)]),.7,.16,1500)
 # ---- boucles d'ambiance
 def boucle(x,f=1.5): n=int(f*SR); k=np.sqrt(np.linspace(0,1,n)); y=x[:-n].copy(); y[:n]=y[:n]*k+x[-n:]*k[::-1]; y=hp(y,60); l=lp(y,230); h=y-l; l*=min(1,np.sqrt(1.6*(h**2).sum()/((l**2).sum()+1e-9))); y=l+h; return y/np.abs(y).max()
 def lent(d,a,b,p): t=T(d); return a+b*(np.sin(2*np.pi*t/p[0]+1)+np.sin(2*np.pi*t/p[1]))/2

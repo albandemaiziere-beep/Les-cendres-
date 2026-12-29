@@ -18,6 +18,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const HINT = 'Touchez un ennemi pour l’attaquer.';
 const REACH = 42;
+const STRIDE = 98; // distance parcourue en deux foulées
 const POTION_DELAY = 6;
 
 let W = 0, H = 0;
@@ -835,8 +836,11 @@ function walk(dx, dy, speed, dt, goal = null) {
   if (l > 0.01) player.dir = { x: dir.x / l, y: dir.y / l };
   moveActor(world, player, dir.x * speed * dt, dir.y * speed * dt, 9);
   const moved = Math.hypot(player.x - x, player.y - y), before = player.step;
-  player.step += moved * 0.09;
-  if (Math.floor(before * 0.425) !== Math.floor(player.step * 0.425)) play(world.grid ? 'pasPierre' : 'pasTerre');
+  // Un cycle = deux foulées. Plus on va vite, plus la foulée s'allonge : la cadence, elle, change peu.
+  player.step += moved / (STRIDE * (speed / 145) ** 0.6);
+  // Le pied droit touche le sol au début du cycle, le gauche à la moitié.
+  const foot = Math.floor(player.step * 2);
+  if (Math.floor(before * 2) !== foot) play(world.grid && world.look !== 'bois' ? 'pasPierre' : 'pasTerre', { rate: foot % 2 ? 0.95 : 1.03, gain: speed < 120 ? 0.75 : 1 });
   player.moving = moved > 8 * dt;
 }
 

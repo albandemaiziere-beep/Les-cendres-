@@ -135,7 +135,7 @@ function drawHero(ctx, p, player) {
   let anim = 'idle', progress = performance.now() / 260;
   if (player.dying > 0) { anim = 'death'; progress = Math.min(1, (1.6 - player.dying) / 0.7); }
   else if (player.swing > 0) { anim = 'attack'; progress = 1 - player.swing / player.swingTime; }
-  else if (player.moving) { anim = 'walk'; progress = player.step * 1.7; }
+  else if (player.moving) { anim = 'walk'; progress = player.step * 8; }
   const tint = player.flash > 0 ? 'rgba(255,70,40,0.5)' : null;
   // De dos, l'arme est dessinée avec sa partie cachée déjà découpée.
   drawFigure(ctx, `heros${armor}`, p.x, p.y, dir, anim, progress, 1, tint);

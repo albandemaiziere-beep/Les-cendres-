@@ -55,10 +55,16 @@ static void slash(float s,float cx){ // balayage d'arme
  v h[]={{-6,-16,8},{-9,-13,16},{9,-9,14},{20,-2,-2},{15,3,-10},{8,-12,-10}},w[]={{-.5,-.1,.86},{-.85,0,.5},{.5,0,.86},{.96,.15,-.1},{.7,.4,-.5},{.6,-.1,.6}};
  hR=ad(che,ml(key(h,6,T),s));hR.x+=cx;frame(key(w,6,T),V(.7f,0,-.7f));hL=ad(che,V(-2*s,15*s,-10*s));}
 static void arms(float l){eR=ik(sR,hR,l,l,V(-.6f,-.7f,-.3f));eL=ik(sL,hL,l,l,V(-.6f,.7f,-.3f));}
+// Course du héros : appui court, temps de vol, buste penché. Pied droit au sol à T=0, gauche à T=0,5.
+static v pied(float ph,float y){ph-=6.2832f*floorf(ph/6.2832f);float g=2.2f,z=ph<g?0:11.5f*sinf((ph-g)/(6.2832f-g)*3.1416f);float x=ph<g?14.5f-29*ph/g:-14.5f*cosf((ph-g)/(6.2832f-g)*3.1416f);return V(x,y,z+2.5f);}
+static void run(void){float ph=T*6.2832f,b=1.7f*cosf(2*ph+1.1f),tw=cosf(ph)*4.2f;fR=pied(ph,-4.2f);fL=pied(ph+3.1416f,4.2f);
+ pel=V(0,0,21.6f+b);che=ad(pel,V(6,0,12.4f));hed=ad(che,V(4.4f,0,8.6f));hipR=ad(pel,V(tw*.35f,-3.9f,0));hipL=ad(pel,V(-tw*.35f,3.9f,0));
+ kR=ik(hipR,fR,12.2f,12.2f,V(1,-.12f,.2f));kL=ik(hipL,fL,12.2f,12.2f,V(1,.12f,.2f));sR=ad(che,V(-tw,-9.5f,4.1f));sL=ad(che,V(tw,9.5f,4.1f));
+ hR=ad(che,V(6-tw*1.7f,-12.5f,-8.5f-tw*.6f));hL=ad(che,V(6+tw*2.2f,11,-7.5f+tw*1.1f));frame(V(.62f,-.12f,.78f-tw*.03f),V(1,0,-.4f));}
 static void setup(void){
  sc=1;if(E==10){v r=V(.7071f,-.7071f,0),u=V(-.35355f,-.35355f,.8660f);wd=nm(ad(ml(r,.62f),ml(u,.78f)));we=nm(ad(ml(r,.78f),ml(u,-.62f)));wn=cr(wd,we);hR=ml(wd,-3);return;}
  switch(E){
- case 0:biped(23,5.2f,13,9.5f,12.2f,18,8.5f,5);if(an==2)slash(1,0);arms(9.5f);break;
+ case 0:biped(23,5.2f,13,9.5f,12.2f,18,8.5f,5);if(an==1)run();if(an==2)slash(1,0);arms(9.5f);break;
  case 1:biped(22,4.2f,12,8,11.6f,18,7,4);if(an==2)slash(.95f,0);if(an<2){hL=ad(che,V(12,8,-4));}arms(9.3f);if(an==3){fall=T*1.55f;sink=T*4;}break;
  case 3:biped(12,6,10,10,6.5f,12,4.5f,3);if(an==2)che.x+=T<.5f?-5:4;arms(6.5f);break;
  case 4:biped(16,9,15,17,8.6f,24,6,4);if(an==2){v k[]={{4,0,14},{-2,0,24},{8,0,20},{18,0,-16},{16,0,-18}};v q=key(k,5,T);hR=ad(che,V(q.x,-10,q.z));hL=ad(che,V(q.x,10,q.z));}else{hR.z-=2;hL.z-=2;}arms(13);if(an==3){fall=T*.4f;}break;
