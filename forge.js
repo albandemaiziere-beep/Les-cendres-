@@ -1,5 +1,5 @@
 // Le Creuset : attiser, fondre, refondre et couler l'empreinte d'un objet unique.
-import { UNIQUES, baseOf, rollItem, makeUnique, makeEssential } from './items.js';
+import { UNIQUES, uniquesFor, baseOf, rollItem, makeUnique, makeEssential } from './items.js';
 
 export const MAX_TEMPER = 5;
 export const TEMPER_COST = [2, 3, 5, 8, 12];
@@ -59,7 +59,7 @@ export function fuse(a, b, character, random = Math.random) {
   if (quality === 'essentiel') { character.essentialBonus = 0; return makeEssential(type, random); }
   if (quality === 'unique') {
     if (a.quality === 'unique') { character.essentialBonus += BONUS_STEP; return random() < 0.5 ? a : b; }
-    const all = UNIQUES.filter(u => u.type === type), pool = all.filter(u => u.min <= level);
+    const all = uniquesFor().filter(u => u.type === type), pool = all.filter(u => u.min <= level);
     return makeUnique((pool.length ? pool : all)[Math.floor(random() * (pool.length || all.length))].name, random);
   }
   return rollItem(level, random, 0, 0, { type, quality });

@@ -70,10 +70,23 @@ function bestSkills(character, stats, points, ids) {
   return best;
 }
 
+// La Souffleuse suit un ordre réglé sur des combats simulés : ses couches de verre
+// et sa colère ne se résument pas à une formule.
+const GLASS_ORDER = 'goutte peau eventail goutte bulle felure eventail felure eventail goutte felure eventail peau eventail felure goutte peau felure reflet goutte peau bulle peau reflet bulle reflet bulle reflet bulle reflet'.split(' ');
+const GLASS_POINTS = ['esprit', 'esprit', 'vigueur', 'esprit', 'esprit'];
+function adviseGlass(level, total) {
+  const skills = {}, attributes = { force: 0, adresse: 0, vigueur: 0, esprit: 0 };
+  for (let i = 0; i < level && i < GLASS_ORDER.length; i++) skills[GLASS_ORDER[i]] = (skills[GLASS_ORDER[i]] || 0) + 1;
+  for (let i = 0; i < total; i++) attributes[GLASS_POINTS[i % GLASS_POINTS.length]]++;
+  const slots = ['goutte', 'eventail', 'felure', 'bulle', 'reflet'].filter(id => skills[id]).slice(0, 3);
+  return { attributes, attributePoints: 0, skills, skillPoints: Math.max(0, level - GLASS_ORDER.length), slots: [0, 1, 2].map(i => slots[i] || null) };
+}
+
 // Renvoie { attributes, skills, slots, attributePoints, skillPoints } pour tous les points du héros.
 export function adviseBuild(character) {
   const { skills: ids } = CLASSES[character.class] || CLASSES.barbare;
   const level = character.level, total = (level - 1) * POINTS_PER_LEVEL;
+  if (character.class === 'souffleuse') return adviseGlass(level, total);
   // Plusieurs points de départ : on garde la meilleure répartition trouvée.
   let skills = {}, found = null, top = -1;
   for (const start of [{}, { souffle: 3, scorie: 1 }, { scorie: 5, souffle: 3, ruee: 4 }, { braise: 5, onde: 3, cercle: 3 }]) {

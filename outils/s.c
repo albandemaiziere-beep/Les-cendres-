@@ -25,8 +25,8 @@ static float bx(v q,v h,float r){LQ=q;v d=V(fabsf(q.x)-h.x+r,fabsf(q.y)-h.y+r,fa
 static float cone(v p,float z0,float z1,float r0,float r1){LQ=p;float h=cl((p.z-z0)/(z1-z0),0,1),r=r0+(r1-r0)*h,a=hypotf(p.x,p.y)-r,b=mx(z0-p.z,p.z-z1);return mx(a*.93f,b);}
 static v rz(v p,float a){float c=cosf(a),s=sinf(a);return V(p.x*c-p.y*s,p.x*s+p.y*c,p.z);} static v ry(v p,float a){float c=cosf(a),s=sinf(a);return V(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);} static v rx(v p,float a){float c=cosf(a),s=sinf(a);return V(p.x,p.y*c-p.z*s,p.y*s+p.z*c);}
 static v ik(v a,v b,float l,float m,v hint){v d=sb(b,a);float L=mn(ln(d),(l+m)*.999f);d=nm(d);float x=(l*l-m*m+L*L)/(2*L+1e-5f),h=sqrtf(mx(l*l-x*x,0));v n=nm(sb(hint,ml(d,dt(hint,d))));return ad(a,ad(ml(d,x),ml(n,h)));}
-enum{SKIN,HAIR,LEATHER,FUR,STEEL,DARK,BONE,RUST,WOOL,HIDE,EMBER,HOT,EYE,ROCK,CLOTH,GOLD,WOOD,ROBE,HOOD,IRON,BARK,CANVAS,REDC,STONE,GREEN,LINEN,GREY,BLACK,WOOD2,BELL,COPPER,OBSID,GLASS,PALE,DROWN,WEED,NAVY,SHELL,SALT,LAMP};
-static float C[][5]={{.53,.33,.22,.15,0},{.42,.15,.06,.2,0},{.24,.14,.08,.2,0},{.36,.27,.19,.05,0},{.55,.56,.58,.9,0},{.17,.17,.2,.7,0},{.72,.66,.52,.25,0},{.4,.25,.16,.5,0},{.42,.4,.34,.03,0},{.2,.18,.15,.1,0},{1,.33,.06,0,1.1},{1,.62,.2,0,1.9},{1,.7,.25,0,2},{.36,.34,.31,.1,0},{.33,.12,.08,.05,0},{.75,.55,.22,.8,0},{.36,.23,.12,.1,0},{.21,.13,.18,.08,0},{.17,.1,.16,.06,0},{.25,.22,.22,.6,0},{.27,.23,.18,.05,0},{.45,.35,.23,.05,0},{.5,.15,.08,.05,0},{.27,.25,.28,.12,0},{.25,.31,.23,.05,0},{.7,.63,.5,.05,0},{.5,.48,.44,.1,0},{.03,.025,.03,.1,0},{.25,.15,.08,.1,0},{.66,.45,.14,.9,0},{.62,.3,.16,.8,0},{.07,.05,.09,1,0},{.25,.5,.55,1,.25},{.6,.58,.5,.3,0},{.27,.38,.36,.45,0},{.1,.19,.1,.4,0},{.09,.14,.21,.2,0},{.44,.2,.13,.5,0},{.62,.63,.6,.1,0},{.62,.9,.7,0,1.0}};
+enum{SKIN,HAIR,LEATHER,FUR,STEEL,DARK,BONE,RUST,WOOL,HIDE,EMBER,HOT,EYE,ROCK,CLOTH,GOLD,WOOD,ROBE,HOOD,IRON,BARK,CANVAS,REDC,STONE,GREEN,LINEN,GREY,BLACK,WOOD2,BELL,COPPER,OBSID,GLASS,PALE,DROWN,WEED,NAVY,SHELL,SALT,LAMP,IVORY,SILV,TEAR,MIST,SCALE,AUB};
+static float C[][5]={{.53,.33,.22,.15,0},{.42,.15,.06,.2,0},{.24,.14,.08,.2,0},{.36,.27,.19,.05,0},{.55,.56,.58,.9,0},{.17,.17,.2,.7,0},{.72,.66,.52,.25,0},{.4,.25,.16,.5,0},{.42,.4,.34,.03,0},{.2,.18,.15,.1,0},{1,.33,.06,0,1.1},{1,.62,.2,0,1.9},{1,.7,.25,0,2},{.36,.34,.31,.1,0},{.33,.12,.08,.05,0},{.75,.55,.22,.8,0},{.36,.23,.12,.1,0},{.21,.13,.18,.08,0},{.17,.1,.16,.06,0},{.25,.22,.22,.6,0},{.27,.23,.18,.05,0},{.45,.35,.23,.05,0},{.5,.15,.08,.05,0},{.27,.25,.28,.12,0},{.25,.31,.23,.05,0},{.7,.63,.5,.05,0},{.5,.48,.44,.1,0},{.03,.025,.03,.1,0},{.25,.15,.08,.1,0},{.66,.45,.14,.9,0},{.62,.3,.16,.8,0},{.07,.05,.09,1,0},{.25,.5,.55,1,.25},{.6,.58,.5,.3,0},{.27,.38,.36,.45,0},{.1,.19,.1,.4,0},{.09,.14,.21,.2,0},{.44,.2,.13,.5,0},{.62,.63,.6,.1,0},{.62,.9,.7,0,1.0},{1,.8,.69,.1,.17},{.85,.86,.92,.35,0},{.55,.85,.95,1,.75},{.82,.88,.95,.08,.03},{.2,.4,.5,1.4,.1},{.3,.13,.075,.4,0}};
 static __thread float D;static __thread int M;
 static inline void U(float d,int m){if(d<D){D=d;M=m;SQ=LQ;}}
 static inline void S(float d,int m,float k){float h=mx(k-fabsf(D-d),0)/k;float o=mn(D,d)-h*h*k*.25f;if(d<D){M=m;SQ=LQ;}D=o;}
@@ -61,9 +61,11 @@ static void run(void){float ph=T*6.2832f,b=1.7f*cosf(2*ph+1.1f),tw=cosf(ph)*4.2f
  pel=V(0,0,21.6f+b);che=ad(pel,V(6,0,12.4f));hed=ad(che,V(4.4f,0,8.6f));hipR=ad(pel,V(tw*.35f,-3.9f,0));hipL=ad(pel,V(-tw*.35f,3.9f,0));
  kR=ik(hipR,fR,12.2f,12.2f,V(1,-.12f,.2f));kL=ik(hipL,fL,12.2f,12.2f,V(1,.12f,.2f));sR=ad(che,V(-tw,-9.5f,4.1f));sL=ad(che,V(tw,9.5f,4.1f));
  hR=ad(che,V(6-tw*1.7f,-12.5f,-8.5f-tw*.6f));hL=ad(che,V(6+tw*2.2f,11,-7.5f+tw*1.1f));frame(V(.62f,-.12f,.78f-tw*.03f),V(1,0,-.4f));}
+#include "isaure.h"
 static void setup(void){
  sc=1;if(E==10){v r=V(.7071f,-.7071f,0),u=V(-.35355f,-.35355f,.8660f);wd=nm(ad(ml(r,.62f),ml(u,.78f)));we=nm(ad(ml(r,.78f),ml(u,-.62f)));wn=cr(wd,we);hR=ml(wd,-3);return;}
  switch(E){
+ case 16:isaureSetup();break;
  case 0:biped(23,5.2f,13,9.5f,12.2f,18,8.5f,5);if(an==1)run();if(an==2)slash(1,0);arms(9.5f);break;
  case 1:biped(22,4.2f,12,8,11.6f,18,7,4);if(an==2)slash(.95f,0);if(an<2){hL=ad(che,V(12,8,-4));}arms(9.3f);if(an==3){fall=T*1.55f;sink=T*4;}break;
  case 3:biped(12,6,10,10,6.5f,12,4.5f,3);if(an==2)che.x+=T<.5f?-5:4;arms(6.5f);break;
@@ -271,7 +273,9 @@ static void statics(v p){if(coast(p))return;switch(A){
   if(i==2){U(bx(sb(q,V(32,0,36)),V(1.5f,7,8),.5f),IRON);U(bx(sb(q,V(33,0,36)),V(1,4.6f,5.6f),.5f),HOT);}break;}
  }}
 
+#include "isicon.h"
 static void icon(v p){v q=wl(p);v l=V((p.x+p.y)*.70711f,(p.x-p.y)*.70711f,p.z);
+ if(isicon(p,q,l))return;
  if(essential(q,l))return;switch(A){
  case 0:axe(q,RUST,WOOD,0,.95f);break;case 1:axe(q,STEEL,WOOD,0,.8f);break;case 2:axe(q,STEEL,WOOD2,0,1.12f);break;case 3:axe(q,IRON,WOOD,1,.95f);break;case 4:axe(q,STEEL,DARK,1,1.12f);break;
  case 5:club(q,0);break;case 6:club(q,1);break;case 7:club(q,2);break;case 8:club(q,3);break;
@@ -291,9 +295,9 @@ static void icon(v p){v q=wl(p);v l=V((p.x+p.y)*.70711f,(p.x-p.y)*.70711f,p.z);
 static float fb(v p){return ns(p)*.55f+ns(ml(p,2.1f))*.3f+ns(ml(p,4.3f))*.15f;}
 static float rid(v p){float a=1-fabsf(2*ns(p)-1);return a*a;}
 enum{T_CLOTH,T_METAL,T_WOOD,T_STONE,T_HAIR,T_SKIN,T_BONE,T_NONE};
-static int kind(int m){switch(m){case ROBE:case HOOD:case CANVAS:case REDC:case GREEN:case LINEN:case PALE:case NAVY:case CLOTH:return T_CLOTH;case STEEL:case DARK:case IRON:case RUST:case GOLD:case BELL:case COPPER:return T_METAL;
- case WOOD:case WOOD2:case BARK:return T_WOOD;case ROCK:case STONE:return T_STONE;case HAIR:case FUR:case WOOL:case WEED:case GREY:return T_HAIR;case SKIN:case DROWN:case LEATHER:case HIDE:return T_SKIN;case BONE:case SHELL:case SALT:return T_BONE;}return T_NONE;}
-static float relief(int m,v q){switch(kind(m)){
+static int kind(int m){switch(m){case ROBE:case HOOD:case CANVAS:case REDC:case GREEN:case LINEN:case PALE:case NAVY:case CLOTH:case MIST:return T_CLOTH;case STEEL:case DARK:case IRON:case RUST:case GOLD:case BELL:case COPPER:return T_METAL;
+ case WOOD:case WOOD2:case BARK:return T_WOOD;case ROCK:case STONE:return T_STONE;case HAIR:case FUR:case WOOL:case WEED:case GREY:case SILV:case AUB:return T_HAIR;case IVORY:case SKIN:case DROWN:case LEATHER:case HIDE:return T_SKIN;case BONE:case SHELL:case SALT:return T_BONE;}return T_NONE;}
+static float relief(int m,v q){if(m==IVORY)return .05f*ns(q);switch(kind(m)){
  case T_CLOTH:return .55f*fb(V(q.x*.45f,q.y*.45f,q.z*.16f))+.09f*sinf(q.z*5.2f)*sinf((q.x+q.y)*5.2f)+.1f*ns(ml(q,1.9f));
  case T_METAL:return .34f*ns(ml(q,.8f))+.16f*ns(ml(q,2.3f))-.22f*powf(rid(V(q.x*.5f,q.y*.5f,q.z*.5f)),6);
  case T_WOOD:{float g=ns(V(q.x*.18f,q.y*.18f,q.z*.18f))*5;return .28f*sinf((q.x*.35f+q.y+q.z*.3f)*2.2f+g*2)+.45f*ns(V(q.x*.3f,q.y*1.9f,q.z*1.2f))-.5f*powf(rid(V(q.x*.14f,q.y*.8f,q.z*.5f)),8);}
@@ -302,7 +306,7 @@ static float relief(int m,v q){switch(kind(m)){
  case T_SKIN:return .3f*fb(ml(q,.6f))+(m==LEATHER||m==HIDE?.3f*rid(ml(q,.75f)):.05f*ns(ml(q,2.4f)));
  case T_BONE:return .32f*fb(ml(q,.7f))-.3f*powf(ns(ml(q,1.5f)),4)*2;}return 0;}
 static v teinte(int m,v q,float z,float ao){ // multiplicateur de couleur : usure, rouille, crasse
- float f=fb(ml(q,.23f)),g=fb(ml(q,.8f)),k=.72f+.56f*f+.34f*(g-.5f);v c=V(k,k,k);float t;
+ if(m==IVORY){float s=1-ao;return V(1-.1f*s,1-.22f*s,1-.28f*s);}float f=fb(ml(q,.23f)),g=fb(ml(q,.8f)),k=.72f+.56f*f+.34f*(g-.5f);v c=V(k,k,k);float t;
  switch(kind(m)){case T_METAL:t=cl((f*.6f+g*.4f-.5f)*7,0,1);if(m==STEEL||m==DARK||m==IRON){c=lp(c,V(k*1.75f,k*.98f,k*.6f),t*.62f);}else if(m==BELL||m==COPPER||m==GOLD)c=lp(c,V(k*.62f,k*.86f,k*.86f),t*.55f);break;
  case T_WOOD:{float w=ns(V(q.x*.3f,q.y*1.9f,q.z*1.2f));c=ml(c,.72f+.5f*w);t=cl((f-.56f)*6,0,1);c=lp(c,V(k*.62f,k*.78f,k*.6f),t*.5f);break;}
  case T_STONE:t=cl((f*.5f+g*.5f-.52f)*8,0,1);c=lp(c,V(k*.74f,k*.88f,k*.6f),t*.42f);c=ml(c,1-.45f*powf(rid(ml(q,.13f)),9));break;
@@ -316,12 +320,12 @@ static float map(v p){D=1e3;M=0;
  if(E==10){icon(p);return D;}
  if(E==9){statics(p);return D;}
  if(E!=2&&E!=13){p.z+=sink;if(fall!=0){p.z-=0;p=ry(p,E==4?-fall:fall);p.z-=fall>0&&E!=4?-2.6f*fall/1.5f:0;}}
- if(layer==2){if(A>9)helm(sb(p,hed),A-10);else weapon(p,A);return D;}
- switch(E){case 0:hero(p);break;case 1:skel(p);break;case 2:ram(p);break;case 3:bell(p);break;case 4:golem(p);break;case 5:ringer(p);break;case 6:smith(p);break;case 11:drowned(p);break;case 12:harpooner(p);break;case 13:crab(p);break;case 14:weeper(p);break;case 15:keeper(p);break;}
+ if(layer==2){if(A>9)helm(sb(p,hed),A-10);else if(E==16)cane(p,A-1);else weapon(p,A);return D;}
+ switch(E){case 16:isaure(p);break;case 0:hero(p);break;case 1:skel(p);break;case 2:ram(p);break;case 3:bell(p);break;case 4:golem(p);break;case 5:ringer(p);break;case 6:smith(p);break;case 11:drowned(p);break;case 12:harpooner(p);break;case 13:crab(p);break;case 14:weeper(p);break;case 15:keeper(p);break;}
  return D;}
 static const v LI={-.35f,.28f,.89f};
 static int out[1];
-int main(int c,char**a){E=atoi(a[1]);A=atoi(a[2]);int cw=atoi(a[3]),chh=atoi(a[4]);float den=atof(a[5]),ax=atof(a[6]),ay=atof(a[7]);int cols=atoi(a[8]),dirs=atoi(a[9]);layer=atoi(a[10]);
+int main(int c,char**a){E=atoi(a[1]);A=atoi(a[2]);int cw=atoi(a[3]),chh=atoi(a[4]);float den=atof(a[5]),ax=atof(a[6]),ay=atof(a[7]);int cols=atoi(a[8]),dirs=atoi(a[9]);layer=atoi(a[10]);rage=getenv("RAGE")!=0;
  // colonnes : liste "anim:t"
  int W=cw*cols,Hh=chh*dirs;unsigned char*o=calloc(W*Hh,4);v L=nm(V(-.62f,.18f,.80f));
  const float s2=.70711f,ce=.8660f;v r=V(s2,-s2,0),d=V(s2,s2,0),u=V(-d.x*.5f,-d.y*.5f,ce),vw=V(-d.x*ce,-d.y*ce,-.5f);float bias=E==6||E==15?170:130;

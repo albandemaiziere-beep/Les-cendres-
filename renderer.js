@@ -131,18 +131,73 @@ function drawPlace(ctx, p, place, active) {
 }
 
 function drawHero(ctx, p, player) {
-  const dir = direction(player.dir), { armor, weapon, helm } = player.look;
+  const dir = direction(player.dir), { armor, weapon, helm, art } = player.look;
   let anim = 'idle', progress = performance.now() / 260;
   if (player.dying > 0) { anim = 'death'; progress = Math.min(1, (1.6 - player.dying) / 0.7); }
   else if (player.swing > 0) { anim = 'attack'; progress = 1 - player.swing / player.swingTime; }
   else if (player.moving) { anim = 'walk'; progress = player.step * 8; }
-  const tint = player.flash > 0 ? 'rgba(255,70,40,0.5)' : null;
+  const tint = player.flash > 0 ? 'rgba(255,70,40,0.5)' : player.rage > 0 ? `rgba(255,120,40,${0.2 + 0.07 * Math.sin(performance.now() / 90)})` : null;
   // De dos, l'arme est dessinée avec sa partie cachée déjà découpée.
-  drawFigure(ctx, `heros${armor}`, p.x, p.y, dir, anim, progress, 1, tint);
-  if (helm) drawFigure(ctx, `casque${helm}`, p.x, p.y, dir, anim, progress, 1, tint);
-  if (weapon) drawFigure(ctx, `arme${weapon}`, p.x, p.y, dir, anim, progress, 1, tint);
+  drawFigure(ctx, `${art.body}${armor}`, p.x, p.y, dir, anim, progress, 1, tint);
+  if (helm) drawFigure(ctx, `${art.helm}${helm}`, p.x, p.y, dir, anim, progress, 1, tint);
+  if (weapon) drawFigure(ctx, `${art.weapon}${weapon}`, p.x, p.y, dir, anim, progress, 1, player.flash > 0 ? tint : null);
 }
 
+/* ---------- Souffleuse de verre ---------- */
+function drawDecoy(ctx, p, c) {
+  const dir = direction(c.dir), { armor, weapon, art } = c.look;
+  ctx.globalAlpha = 0.45 + 0.4 * Math.min(1, c.left);
+  drawFigure(ctx, `${art.body}${armor}`, p.x, p.y, dir, 'idle', 1, 1, c.flash > 0 ? 'rgba(255,255,255,0.8)' : 'rgba(130,215,235,0.72)');
+  drawFigure(ctx, `${art.weapon}${weapon}`, p.x, p.y, dir, 'idle', 1, 1, 'rgba(130,215,235,0.72)');
+  ctx.globalAlpha = 1;
+}
+function drawBolt(ctx, p, b) {
+  const r = b.big ? 7 : 4, y = p.y - 24, a = Math.atan2((b.dir.x + b.dir.y) * 0.36, (b.dir.x - b.dir.y) * 0.72);
+  ctx.save(); ctx.translate(p.x, y); ctx.rotate(a);
+  shape(ctx, b.hot || b.big ? '#ff7a2488' : '#8fdcf088', [[-r * 4.5, 0], [0, -r], [0, r]]);
+  ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff1c4'; ctx.beginPath(); ctx.arc(-r * 0.2, -r * 0.3, r * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+function drawGlassFloor(ctx, world, project) {
+  for (const t of world.tears || []) {
+    const p = project(t), k = Math.min(1, t.left);
+    ctx.globalAlpha = (t.trail ? 0.5 : 0.95) * k; const c = t.hot ? '#ffb45c' : '#bff0fb';
+    shape(ctx, c, [[p.x - 5, p.y + 1], [p.x - 1, p.y - 6], [p.x + 3, p.y + 1]]); shape(ctx, t.hot ? '#ff7a24' : '#6fb9cd', [[p.x + 1, p.y + 2], [p.x + 5, p.y - 3], [p.x + 7, p.y + 2]]);
+  }
+  for (const s of world.shards || []) {
+    const p = project(s), q = project({ x: s.x - s.dir.x * 20, y: s.y - s.dir.y * 20 });
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = s.hot ? '#ffb45c' : '#c8f4ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(q.x, q.y - 18); ctx.lineTo(p.x, p.y - 18); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+let vapourImage = null;
+function vapour() {
+  if (vapourImage) return vapourImage;
+  const c = vapourImage = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255,214,150,0.55)'); g.addColorStop(0.45, 'rgba(214,226,226,0.36)'); g.addColorStop(1, 'rgba(150,215,230,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 8 + (i * 17 % 44); x.fillStyle = i % 3 ? 'rgba(235,252,255,0.9)' : 'rgba(255,205,130,0.95)'; x.fillRect(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 2, 2); }
+  return c;
+}
+function drawVapour(ctx, p, m) {
+  const r = m.r * 1.5, t = performance.now() / 900 + m.x;
+  ctx.save(); ctx.globalAlpha = Math.min(1, m.left) * 0.85; ctx.translate(p.x, p.y - 20); ctx.rotate(Math.sin(t) * 0.5); ctx.drawImage(vapour(), -r, -r * 0.75, r * 2, r * 1.5); ctx.restore();
+}
+// Couches de verre, bulle et éclat vitrifié d'un ennemi.
+function drawGlassState(ctx, p, e, top, scale) {
+  if (e.bubble > 0) {
+    const r = (e.radius * 1.5 + 18) * scale, y = p.y - top * 0.5, t = performance.now() / 400;
+    ctx.strokeStyle = 'rgba(200,245,255,0.95)'; ctx.fillStyle = 'rgba(150,220,240,0.2)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(p.x, y, r + Math.sin(t) * 1.5, r + Math.cos(t) * 1.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x - r * 0.15, y, r * 0.75, Math.PI * 1.05, Math.PI * 1.4); ctx.stroke();
+  }
+  if (e.glass > 0 || e.vitrified > 0) overlay.push(() => {
+    const n = e.boss ? 6 : 3, lit = e.vitrified > 0;
+    for (let i = 0; i < n; i++) { const x = p.x + (i - (n - 1) / 2) * 9, y = p.y - (e.boss ? 120 : top) - (e.boss ? 0 : 7) + (e.boss ? 0 : 14); shape(ctx, '#0c0a08', [[x, y - 5], [x + 5, y], [x, y + 5], [x - 5, y]]); shape(ctx, lit ? '#ffffff' : i < e.glass ? '#8fe0f2' : '#2c3a40', [[x, y - 3.5], [x + 3.5, y], [x, y + 3.5], [x - 3.5, y]]); }
+  });
+}
+
+const GLAZE = 'rgba(165,235,250,0.62)';
 const CHAMPION = 'rgba(70,125,235,0.38)', LEGEND = 'rgba(225,60,30,0.34)', HIT = 'rgba(255,240,215,0.6)';
 const barHeight = { noye: 66, harponneur: 70, crabe: 46, pleureuse: 70, squelette: 58, charognard: 48, souffleur: 60, gangue: 66, sonneuse: 74 };
 
@@ -176,9 +231,10 @@ function drawEnemy(ctx, p, enemy, targeted) {
     ctx.beginPath(); ctx.ellipse(p.x, p.y - 20 * scale, (20 + Math.sin(t) * 2) * scale, (32 + Math.cos(t) * 2) * scale, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   const attacking = enemy.animTime > 0;
-  drawFigure(ctx, enemy.type, p.x, p.y, direction(enemy.dir), attacking ? 'attack' : 'walk',
+  const lift = enemy.bubble > 0 ? 12 + Math.sin(performance.now() / 300) * 3 : 0;
+  drawFigure(ctx, enemy.type, p.x, p.y - lift, direction(enemy.dir), attacking ? 'attack' : 'walk',
     attacking ? 1 - enemy.animTime / enemy.animLength : enemy.step * 1.4, scale,
-    enemy.flash > 0 ? HIT : enemy.legend ? LEGEND : enemy.champion ? CHAMPION : null);
+    enemy.flash > 0 ? HIT : enemy.vitrified > 0 ? GLAZE : enemy.legend ? LEGEND : enemy.champion ? CHAMPION : null);
   if (enemy.boss && enemy.open > 0) {
     // Four ouvert ou lampe allumée : la lueur signale le moment de frapper.
     const lift = enemy.type === 'gardienne' ? 82 : 45, g = ctx.createRadialGradient(p.x, p.y - lift, 4, p.x, p.y - lift, 62);
@@ -196,6 +252,7 @@ function drawEnemy(ctx, p, enemy, targeted) {
     for (let i = 0; i < 3; i++) { const a = enemy.stun * 6 + i * 2.1; ctx.fillRect(Math.cos(a) * 11 - 1.5, 4 - top + Math.sin(a) * 4, 3, 3); }
   }
   ctx.restore();
+  drawGlassState(ctx, p, enemy, top, scale);
   if (!enemy.boss) overlay.push(() => drawNameplate(ctx, p, enemy, targeted, top));
 }
 
@@ -350,9 +407,10 @@ function drawGroundFx(ctx, world, player, project) {
     const g = ctx.createRadialGradient(from.x, from.y, 10, from.x, from.y, 330), heat = beam.warn > 0 ? 0.28 : 0.85;
     g.addColorStop(0, `rgba(255,246,205,${heat})`); g.addColorStop(1, 'rgba(255,215,130,0.06)'); shape(ctx, g, [[from.x, from.y], ...arc]);
   }
+  drawGlassFloor(ctx, world, project);
   for (const ring of world.rings) {
     const p = project(ring), k = ring.age / ring.life, size = ring.radius * (0.3 + 0.7 * k);
-    ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#ff8b36'; ctx.lineWidth = 7 * (1 - k) + 2; ctx.fillStyle = '#ff6a1f33';
+    ctx.globalAlpha = 1 - k; ctx.strokeStyle = ring.cold ? '#a8ecfb' : '#ff8b36'; ctx.lineWidth = 7 * (1 - k) + 2; ctx.fillStyle = ring.cold ? '#7fd0e633' : '#ff6a1f33';
     ctx.beginPath(); ctx.ellipse(p.x, p.y, size * 1.02, size * 0.51, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   for (const w of world.waves) {
@@ -382,6 +440,11 @@ function drawPreview(ctx, zone, player, project) {
     for (const [along, side] of [[0, -24], [length, -24], [length, 24], [0, 24]]) {
       const q = project({ x: player.x + dir.x * along - dir.y * side, y: player.y + dir.y * along + dir.x * side }); ctx.lineTo(q.x, q.y);
     }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  if (zone.cone) {
+    const { dir, range } = zone.cone, base = Math.atan2(dir.y, dir.x), o = project(player); ctx.beginPath(); ctx.moveTo(o.x, o.y);
+    for (let i = -6; i <= 6; i++) { const a = base + i / 6 * 0.62, q = project({ x: player.x + Math.cos(a) * range, y: player.y + Math.sin(a) * range }); ctx.lineTo(q.x, q.y); }
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   if (zone.radius) { const p = project(player); ctx.beginPath(); ctx.ellipse(p.x, p.y, zone.radius * 1.02, zone.radius * 0.51, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
@@ -430,6 +493,9 @@ export function render(ctx, w, h, player, world, target, place, map, quality = 1
   for (const e of world.enemies) if (e.alive && isVisible(world, e)) add(e, p => drawEnemy(ctx, p, e, e === target));
   for (const o of world.places) if (isSeen(world, o)) add(o, p => drawPlace(ctx, p, o, o === place));
   add(player, p => drawHero(ctx, p, player));
+  if (world.decoy) add(world.decoy, p => drawDecoy(ctx, p, world.decoy));
+  for (const b of world.bolts || []) add(b, p => drawBolt(ctx, p, b));
+  for (const m of world.mists || []) add(m, p => drawVapour(ctx, p, m), -20);
 
   for (const s of world.shots) if (isVisible(world, s)) add(s, p => s.harpoon ? drawHarpoon(ctx, p, project(s.from), s) : drawShot(ctx, p));
 

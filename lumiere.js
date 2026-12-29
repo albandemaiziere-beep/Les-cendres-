@@ -78,13 +78,18 @@ function collect(world, player, project, w, h) {
   for (const s of [...world.scenery, ...(world.deco || [])]) if (SOURCES[s.type] && isSeen(world, s)) put(s, SOURCES[s.type], s.x);
   for (const p of world.places) if (isSeen(world, p) && !p.opened) { if (p.art) put(p, [SEA, 170, 30, 0.75]); else if (PLACES[p.kind]) put(p, PLACES[p.kind], p.x); }
   for (const s of world.shots) if (!s.harpoon && isVisible(world, s)) put(s, [FIRE, 100, 16, 0.9]);
-  for (const r of world.rings) put(r, [FIRE, r.radius * 2.4, 6, 1.2 * (1 - r.age / r.life)]);
+  for (const b of world.bolts || []) put(b, [FIRE, b.big ? 110 : 70, 22, 0.8]);
+  for (let i = 0; i < (world.mists || []).length; i += 3) put(world.mists[i], [EMBER, 120, 14, 0.55 * Math.min(1, world.mists[i].left)]);
+  if (world.decoy) put(world.decoy, [SEA, 120, 26, 0.7]);
+  if (player.rage > 0) put(player, [EMBER, 210, 24, 0.9]);
+  for (const r of world.rings) put(r, [r.cold ? SEA : FIRE, r.radius * 2.4, 6, 1.2 * (1 - r.age / r.life)]);
   for (const q of world.waves) put(q, [FIRE, 130, 8, 0.8]);
   for (const f of world.fires || []) put(f, [EMBER, 95, 8, 0.7 * Math.min(1, f.left)], f.x);
   for (const z of world.hazards) if (!z.mark && z.age >= z.delay) put(z, [FIRE, z.radius * 2.6, 6, 1]);
   for (const l of world.loot) if (['rare', 'unique', 'essentiel'].includes(l.item?.quality) && isSeen(world, l)) put(l, [l.item.quality === 'rare' ? CANDLE : l.item.quality === 'unique' ? EMBER : SEA, 80, 10, 0.7]);
   for (const e of world.enemies) if (e.alive && isVisible(world, e)) {
     if (e.burn > 0) put(e, [FIRE, 105, 18, 0.8], e.x);
+    if (e.vitrified > 0 || e.bubble > 0) put(e, [SEA, 70, 20, 0.55], e.x);
     if (e.type === 'souffleur') put(e, [EMBER, 75, 26, 0.6]); else if (e.type === 'gangue') put(e, [EMBER, 65, 20, 0.5]);
     else if (e.type === 'fondeur') put(e, [FIRE, e.open > 0 ? 260 : 120, 40, e.open > 0 ? 1.3 : 0.6]); else if (e.type === 'gardienne') put(e, [SEA, e.open > 0 ? 260 : 150, 80, e.open > 0 ? 1.2 : 0.7]);
   }

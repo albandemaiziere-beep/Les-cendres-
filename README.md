@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.3
+# Les Cendres — Version 1.6
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -17,7 +17,7 @@ Ouvrir `index.html` depuis un serveur HTTPS pour un test fiable dans Safari sur 
 - Potion rouge : restaure jusqu'à 45 points de vie.
 
 ## Sauvegarde de type Diablo II
-Le personnage persiste entre les expéditions : niveau, expérience, or, potions, inventaire et équipement. Une nouvelle expédition recrée la zone et les ennemis. Le prototype ne sauvegarde pas encore la position dans le monde, les quêtes ou les waypoints.
+Le personnage persiste entre les expéditions : niveau, expérience, or, potions, inventaire et équipement. Une nouvelle expédition recrée la zone et les ennemis. Les quêtes, le coffre du camp et les points sont gardés ; la position dans le monde ne l'est pas. Chaque héros a sa propre sauvegarde, coffre compris.
 
 La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 vers le nouveau format.
 
@@ -31,7 +31,9 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `audio.js`, `sons.mp3`, `sons.json` : bruitages, ambiances et musique générative.
 - `outils/` : sources des figurines (`s.c`) et des sons (`sons.py`), inutiles pour jouer.
 - `essai.js` : mode test, activable dans « Réglages » ; il utilise une copie du héros.
+- `classes.js` : liste des classes.
 - `conseil.js` : répartition conseillée des points, par classe.
+- `verre.js` : la Souffleuse de verre.
 - `visee.js` : choix de l'ennemi visé et zones touchées.
 - `skills.js` : attributs, compétences et leur équilibrage.
 - `camp.js` : campement, prix, stock de la marchande.
@@ -41,6 +43,26 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.6
+
+- Menus refaits : la liste d'un côté, le détail et ses boutons de l'autre, sans défiler pour agir.
+- Comparaison avec l'équipement porté : gains en vert, pertes en rouge, et repères ▲ ▼ dans les cases.
+- Or total sous le nom du héros ; réglage des marges de l'écran.
+- Une quête déjà accomplie se termine dès qu'elle est proposée. Un lieu nettoyé se repeuple si la quête en cours l'exige.
+- Passages : on peut toucher toute leur image ou marcher dedans. En mode test, « Camp » garde le portail de retour.
+
+## Nouveautés 1.5
+
+- Nouvelle classe jouable : la Souffleuse de verre. Attaque à distance, six compétences, verre déposé puis brisé, chagrin et colère, Vapeur de verre.
+- Quatre cannes, deux cannes uniques et six Essentiels. Le butin s'adapte à la classe du héros.
+- Répartition conseillée et mode test pour elle.
+
+## Nouveautés 1.4
+
+- Jusqu'à six héros, chacun avec sa sauvegarde : choix, création, nom et suppression depuis l'accueil ou les réglages.
+- La partie d'avant la 1.4 reste à sa place et devient le premier héros.
+- Le mode test copie le héros choisi.
 
 ## Nouveautés 1.3
 

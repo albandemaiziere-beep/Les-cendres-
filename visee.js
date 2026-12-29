@@ -2,6 +2,7 @@
 import { isFloor, isVisible } from './grid.js';
 export const SIGHT = 280;        // distance à laquelle un ennemi est désigné d'office
 export const LINE = 24;          // demi-largeur de l'onde et de la ruée
+export const CONE = 0.62;         // demi-angle de l'Éventail
 export const DASH = { speed: 560, time: 0.28 };
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const seen = (world, e) => e?.alive && isVisible(world, e);
@@ -49,6 +50,13 @@ export function zoneOf(id, s, world, player, focus, twin = false) {
   }
   if (id === 'ruee') return { lines: [line(world, player, aimAt(world, player, focus, s.range), DASH.speed * DASH.time, hits)], hits };
   if (id === 'cercle') { for (const e of world.enemies) if (seen(world, e) && gap(e, player) <= s.radius + e.radius) hits.add(e); return { radius: s.radius, hits }; }
-  if (id === 'braise') { const e = seen(world, focus) && gap(focus, player) < s.range ? focus : nearest(world, player, s.range); if (e) hits.add(e); return { radius: s.range, hits }; }
+  if (id === 'eventail') {
+    const dir = aimAt(world, player, focus, s.range);
+    for (const e of world.enemies) if (seen(world, e) && gap(e, player) < s.range + e.radius) { const d = gap(e, player) || 1; if (d < 22 || ((e.x - player.x) * dir.x + (e.y - player.y) * dir.y) / d > Math.cos(CONE + 0.12)) hits.add(e); }
+    return { cone: { dir, range: s.range }, hits };
+  }
+  if (id === 'felure') { for (const e of world.enemies) if (seen(world, e) && (e.vitrified > 0 || e.glass > 0) && gap(e, player) < s.range + e.radius) hits.add(e); return { radius: s.range, hits }; }
+  if (id === 'reflet') { for (const e of world.enemies) if (seen(world, e) && gap(e, player) < SIGHT) hits.add(e); return { radius: 45, hits }; }
+  if (id === 'braise' || id === 'goutte' || id === 'bulle') { const e = seen(world, focus) && gap(focus, player) < s.range ? focus : nearest(world, player, s.range); if (e) hits.add(e); return { radius: s.range, hits }; }
   return null;
 }
