@@ -9,4 +9,6 @@ static int isicon(v p,v q,v l){if(A<50)return 0;caB=17;caF=15;switch(A){
  case 58:U(cap(l,V(1,-9,8),V(1,8,-8),.9f,.5f),TEAR);U(sph(l,V(1,-9.6f,8.6f),2.6f),HOT);for(int i=0;i<7;i++){float a=i*.898f;U(cap(l,V(1,-9.6f+cosf(a)*2.6f,8.6f+sinf(a)*2.6f),V(1,-9.6f+cosf(a)*5.6f,8.6f+sinf(a)*5.6f),.6f,.12f),GOLD);}break;
  case 59:for(int s=-1;s<2;s+=2){v b=rz(sb(l,V(s*2.2f,s*5,-7)),.5f);boot(b,SCALE,GLASS,TEAR,10);U(cap(b,V(-5,0,6),V(-9,0,9),1.3f,.2f),TEAR);}break;
  case 60:rngi(l,GLASS,-1,0);{v n=nm(V(.62f,0,.55f));(void)n;U(fabsf(sph(l,V(1.5f,0,9.5f),4))-.45f,TEAR);X(sph(l,V(6,0,11),3.6f),GLASS);}break;
- case 61:amu(l,2);U(cap(l,V(2,0,-3),V(2,0,-11),.8f,4.4f),TEAR);break;}return 1;}
+ case 61:amu(l,2);U(cap(l,V(2,0,-3),V(2,0,-11),.8f,4.4f),TEAR);break;
+ case 62:{v k=ry(sb(l,V(0,0,-7)),-.12f);U(cone(k,0,21,9.4f,.9f),IRON);U(mx(fabsf(hypotf(k.x,k.y)-9.6f)-1.2f,fabsf(k.z)-1.1f),RUST);U(sph(k,V(0,0,21),1.7f),COPPER);v o=sb(k,V(0,0,24.4f));U(hypotf(hypotf(o.y,o.z)-2.4f,o.x)-.7f,IRON);U(sph(k,V(7.2f,0,5.5f),2),EMBER);break;}
+ case 63:{amu(l,2);v b=sb(l,V(2,0,-9));float br=2.6f+cl(5-b.z,0,11)*.32f+mx(0,-b.z-3.4f)*.9f;U(mx(hypotf(b.x,b.y)-br,mx(-6-b.z,b.z-5))*.7f,GOLD);U(sph(b,V(0,0,-6.6f),1.7f),HOT);U(mx(fabsf(hypotf(b.x,b.y)-br)-.5f,fabsf(b.z+1)-.5f)*.7f,COPPER);break;}}return 1;}

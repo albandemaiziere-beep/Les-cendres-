@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.8
+# Les Cendres — Version 2.0
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -45,6 +45,21 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 2.0 : l'acte I est complet
+- **Quatre quêtes principales**, faites de 14 étapes à mener dans l'ordre : La route aux ossements, Le Fondeur aveugle, La Gardienne sans phare, La première note.
+- **Dix quêtes secondaires** menées en parallèle (neuf par héros, dont une propre à sa classe) : escorte, épreuve, plaques à retrouver, chasse aux légendes, lettre, commande, faux feux… Plusieurs laissent un bienfait durable.
+- **Contrats d'Odrane** : sans fin, tirés au sort (bouton « Contrat » de sa boutique, après sa commande).
+- **Troisième lieu : l'Île du Phare noir**, puis trois étages de phare. Naufrageurs (huile en feu), cormorans (piqués), marées noires (se divisent, craignent le feu).
+- **Boss : Corvin l'Éteigneur.** Il souffle les quatre braseros ; on les rallume en passant tout près. Plus il y a de lumière, plus il est fragile.
+- **Fin de l'acte** : défendre la cloche pendant six assauts, puis un épilogue qui dépend des choix. Le mode **Difficile** s'ouvre alors.
+- Autels (bienfait d'une minute) et coffres gardés dans les expéditions.
+- Journal à trois onglets ; « Suivre » choisit la quête affichée et la flèche.
+- Au-delà du niveau 6, monstres et boss grandissent plus vite.
+
+Anciennes parties : ce qui était fait le reste. Les étapes ajoutées avant votre position apparaissent en quêtes secondaires.
+
+Fichiers : `quetes.js` (état des quêtes, reprise des anciennes parties, contrats), `aventure.js` (lieux de quête, embuscades, compagnons, autels, cloche), `story.js` (textes et récompenses). `outils/ile.h` et `outils/ile.py` dessinent l'île.
 
 ## Nouveautés 1.8
 
@@ -177,7 +192,7 @@ Chaque classe a ses compétences dominantes : on ne cherche pas à égaliser tou
 - Test sur iPhone physique à effectuer.
 
 ## Idées à garder pour la suite
-- Du bronze et une hauteur pour refondre la cloche : suite de l'histoire.
+- Acte II : qui tient l’autre feu, derrière la mer ?
 - Essentiels des futures classes (voir « L'être parfait »).
 - Une identité propre par zone : palette, décor, sons, ennemis, densité.
 - Des groupes de monstres aux rôles complémentaires, qui obligent à choisir sa cible.

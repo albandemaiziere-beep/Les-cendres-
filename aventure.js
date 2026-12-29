@@ -42,9 +42,9 @@ const AMBUSH = {
   ile: [['naufrageur', 'naufrageur', 'cormoran', 'cormoran'], ['maree', 'naufrageur', 'naufrageur'], ['maree', 'maree', 'cormoran']]
 };
 const NOTE_WAVES = [
-  ['squelette', 'squelette', 'squelette', 'squelette', 'charognard', 'charognard'], ['souffleur', 'souffleur', 'squelette', 'squelette', 'gangue'],
-  ['noye', 'noye', 'noye', 'harponneur', 'crabe'], ['naufrageur', 'naufrageur', 'cormoran', 'cormoran', 'cormoran'],
-  ['maree', 'maree', 'noye', 'noye', 'harponneur', 'pleureuse'], ['gangue', 'crabe', 'naufrageur', 'naufrageur', 'maree', 'sonneuse']
+  ['squelette', 'squelette', 'squelette', 'squelette', 'squelette', 'charognard', 'charognard', 'charognard'], ['souffleur', 'souffleur', 'souffleur', 'squelette', 'squelette', 'squelette', 'gangue'],
+  ['noye', 'noye', 'noye', 'noye', 'harponneur', 'harponneur', 'crabe'], ['naufrageur', 'naufrageur', 'naufrageur', 'cormoran', 'cormoran', 'cormoran', 'cormoran'],
+  ['maree', 'maree', 'maree', 'noye', 'noye', 'harponneur', 'pleureuse'], ['naufrageur', 'gangue', 'gangue', 'crabe', 'naufrageur', 'maree', 'maree', 'sonneuse']
 ];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
@@ -90,7 +90,7 @@ export function createAdventure(g) {
     if (kind === 'belfry' && world.tower) at = { x: world.tower.x * 0.62, y: world.tower.y * 0.62 };
     if (kind === 'lure') for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, r = world.radius - 75, p = { x: Math.cos(a) * r, y: Math.sin(a) * r }; if (clear(p.x, p.y, 60) && Math.hypot(p.x - g.player.x, p.y - g.player.y) > 240) { at = p; break; } }
     if (!at) return;
-    if (kind === 'belfry') { world.scenery = world.scenery.filter(s => Math.hypot(s.x - at.x, s.y - at.y) > 210 || s.type === 'barque'); }
+    if (kind === 'belfry') { world.scenery = world.scenery.filter(s => Math.hypot(s.x - at.x, s.y - at.y) > 210 || s.type === 'barque'); world.places = world.places.filter(p => !['shrine', 'chest'].includes(p.kind) || Math.hypot(p.x - at.x, p.y - at.y) > 190); }
     world.places.push({ kind: 'quest', what: kind, quest, ...spot, ...at, ...(spot.kind ? { figure: spot.kind } : {}), kind: 'quest' });
   }
   const HUNT = { landes: 'Ragoûtant', fonderie1: 'Dame Fêlure', fonderie2: 'Dame Fêlure', greve: 'Vieux-Ressac' };
@@ -115,7 +115,9 @@ export function createAdventure(g) {
     const open = world.places.filter(p => p.kind === 'quest' && !p.opened), t = tracked(c());
     const mine = open.filter(p => p.quest === t?.q.id), list = mine.length ? mine : [];
     const near = list.sort((a, b) => Math.hypot(a.x - g.player.x, a.y - g.player.y) - Math.hypot(b.x - g.player.x, b.y - g.player.y))[0];
-    if (world.ally?.goal) world.objective = world.ally.goal;
+    const foe = world.event?.foes.filter(f => f.alive).sort((a, b) => Math.hypot(a.x - g.player.x, a.y - g.player.y) - Math.hypot(b.x - g.player.x, b.y - g.player.y))[0];
+    if (foe && Math.hypot(foe.x - g.player.x, foe.y - g.player.y) > 230) world.objective = foe; // un gardien traîne au loin
+    else if (world.ally?.goal) world.objective = world.ally.goal;
     else world.objective = near || (world.grid ? null : world.gateway);
   }
 
@@ -126,7 +128,7 @@ export function createAdventure(g) {
       const a = i / types.length * 6.283 + Math.random(), f = makeEnemy(type, x + Math.cos(a) * 24, y + Math.sin(a) * 24, level(), Math.random, i === champion);
       for (let d = 24; d < r; d += 22) moveActor(world, f, Math.cos(a) * 22, Math.sin(a) * 22, f.radius);
       if (!world.grid) { f.x = x + Math.cos(a) * r; f.y = y + Math.sin(a) * r; moveActor(world, f, 0, 0, f.radius); }
-      f.awake = true; f.stun = 0.6; g.load(type); world.enemies.push(f); world.rings.push({ x: f.x, y: f.y, radius: 34, age: 0, life: 0.5 }); return f;
+      f.awake = f.called = true; f.stun = 0.6; g.load(type); world.enemies.push(f); world.rings.push({ x: f.x, y: f.y, radius: 34, age: 0, life: 0.5 }); return f;
     });
   }
   function start(event) {
@@ -146,11 +148,16 @@ export function createAdventure(g) {
     const types = e.waves[e.wave++]; e.wait = e.gap; e.told = false;
     g.play(e.sound || 'menace'); if (e.waves.length > 1) g.say(`Vague ${e.wave} sur ${e.waves.length}`);
     e.foes = spawn(types, e.x, e.y, e.r, e.champion && e.wave === e.waves.length ? 0 : -1);
+    if (e.last && e.wave === e.waves.length) { const a = Math.random() * 6.283, boss = makeLegend(e.last[0], e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r, level(), Math.random, e.last[1]); boss.awake = boss.called = true; g.load(boss.type); w().enemies.push(boss); e.foes.push(boss); }
   }
   // Épreuve : rester dans le cercle jusqu'au bout.
   function updateHold(e, dt) {
     const h = e.hold, inside = Math.hypot(g.player.x - e.x, g.player.y - e.y) < h.r;
-    if (!inside && h.left < h.time) { h.left = h.time; h.out = true; g.say('Vous avez quitté le cercle : la pierre se tait. Revenez au centre.'); }
+    if (inside) h.away = 0;
+    else if (h.left < h.time) { // trois secondes pour revenir
+      if (!h.away) g.say('Revenez dans le cercle !');
+      if ((h.away = (h.away || 0) + dt) > 3) { h.left = h.time; h.away = 0; g.say('La pierre se tait. Revenez dans le cercle pour recommencer.'); }
+    }
     w().mark = { x: e.x, y: e.y, r: h.r, k: 1 - h.left / h.time, on: inside };
     if (!inside) return;
     h.left -= dt; remind('message', `${e.label} : tenez encore ${Math.ceil(h.left)} s`);
@@ -272,7 +279,7 @@ export function createAdventure(g) {
 
   /* ---------- La première note : défendre la cloche ---------- */
   function note(p) {
-    const world = w(), max = 420 + c().level * 45, ilse = c().choices.note === 'ilse';
+    const world = w(), max = 480 + c().level * 55, ilse = c().choices.note === 'ilse';
     world.enemies = world.enemies.filter(e => Math.hypot(e.x - p.x, e.y - p.y) > 420);
     p.opened = true; world.scenery.push({ ...near(p), type: 'cloche', radius: 20, size: 1 });
     befriend({ ...near(p), still: true, kind: 'cloche', name: 'La cloche', hp: max, maxHp: max, radius: 20 }); aim();
@@ -281,7 +288,7 @@ export function createAdventure(g) {
       for (const e of [...world.enemies]) if (e.alive && Math.hypot(e.x - p.x, e.y - p.y) < 340) { const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; e.stun = Math.max(e.stun, 0.8); moveActor(world, e, (e.x - p.x) / d * 60, (e.y - p.y) / d * 60, e.radius); g.damage(e, Math.round((12 + c().level * 5) * (ilse ? 1 : 2))); }
     };
     toll();
-    start({ label: 'La première note', x: p.x, y: p.y, r: 300, waves: NOTE_WAVES, champion: true, wait: 2.4, gap: 2.6, sound: 'menace', bell: world.ally, tick: 0,
+    start({ label: 'La première note', x: p.x, y: p.y, r: 300, waves: NOTE_WAVES, champion: true, wait: 2.4, gap: 2.6, sound: 'menace', bell: world.ally, last: ['ile', 'Mère Brisant'], tick: 0,
       each: dt => { world.event.tick += dt; if (world.event.tick > 7) { world.event.tick = 0; toll(); } },
       between: n => { const a = world.ally; if (a) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * (ilse ? 0.3 : 0.15)); g.heal(0.25); if (n < NOTE_WAVES.length) g.say(['Elle sonne encore. Tenez bon.', 'On l’entend depuis les landes.', 'La mer s’est arrêtée pour écouter.', 'Le Phare noir tremble. Quelque chose y brille.', 'Une dernière fois !'][n - 1]); },
       failed: () => { world.scenery = world.scenery.filter(s => s.type !== 'cloche'); p.opened = false; aim(); g.play('mortGardienne'); g.say('La cloche se tait. Il faudra recommencer : reposez-vous, puis touchez-la de nouveau.'); },
@@ -290,7 +297,7 @@ export function createAdventure(g) {
 
   return {
     stage, aim, prey, spawn, get blessing() { return blessing; },
-    reset() { endBlessing(true); },
+    reset() { endBlessing(true); }, testNote: note,
     towerOpen: () => passed(c(), 'mousse') || (stateOf(c(), questOf('mousse')).state === 'ready'),
     interact(place) { if (place.kind === 'shrine') { if (!place.opened) bless(place); return true; } if (place.kind !== 'quest') return false; if (!place.opened) ACTS[place.what](place); return true; },
     // Le héros quitte l'expédition : Grisou rentre s'il est à côté de lui.
@@ -304,7 +311,8 @@ export function createAdventure(g) {
       if (world.dawn) world.dawn = Math.min(1, world.dawn + dt / 5);
       if (blessing && (blessing.left -= dt) <= 0) endBlessing();
       if ((world.aimAt = (world.aimAt || 0) - dt) <= 0) { world.aimAt = 0.8; aim(); }
-      for (const p of world.pools || []) { p.left -= dt; p.tick = (p.tick || 0) - dt; if (p.tick <= 0 && !g.player.dash && Math.hypot(p.x - g.player.x, p.y - g.player.y) < p.r) { p.tick = 0.6; g.hurt(p.damage); } }
+      for (const p of world.pools || []) { p.left -= dt; if (!(world.scald > 0) && !g.player.dash && Math.hypot(p.x - g.player.x, p.y - g.player.y) < p.r) { world.scald = 0.65; g.hurt(p.damage); } }
+      world.scald = Math.max(0, (world.scald || 0) - dt); // plusieurs flaques ne brûlent pas plus qu'une seule
       if (world.pools) world.pools = world.pools.filter(p => p.left > 0);
     }
   };

@@ -58,7 +58,7 @@ export const QUESTS = [
     reward: { gold: 150, skill: 1 }
   },
   {
-    id: 'brune', giver: 'ilse', title: 'Le pain de Brune', goal: 'Brune retrouvée dans la Fonderie', need: 1, event: 'brune',
+    id: 'brune', giver: 'ilse', title: 'Le pain de Brune', goal: 'Retrouver Brune dans la Fonderie', need: 1, event: 'brune',
     put: [{ zone: 'fonderie1', kind: 'brune', count: 1 }],
     offer: ['Il en reste une. Celle que tu n’as pas entendue, parce qu’elle sonne tout doucement.', 'Brune. On avait douze ans. Elle coupait son pain en deux et elle me donnait toujours le plus gros morceau, en jurant que c’était l’inverse.',
       'Ne la frappe pas tout de suite. Apporte-lui ça. C’est du pain, il est d’aujourd’hui. Et écoute ce qu’elle veut.'],
@@ -69,7 +69,7 @@ export const QUESTS = [
     reward: { gold: 180, skill: 1 }
   },
   {
-    id: 'orvain', giver: 'tibalt', title: 'Le Fondeur aveugle', goal: 'Orvain vaincu', need: 1, event: 'boss',
+    id: 'orvain', giver: 'tibalt', title: 'Le Fondeur aveugle', goal: 'Endormir Orvain', need: 1, event: 'boss',
     offer: ['Il est toujours là, au second niveau. Il a mis la dernière braise du four dans sa poitrine pour la sauver de l’eau.',
       'Il ne voit plus. Il ne sait pas que ses ouvriers sont morts. Il attend la coulée, et il frappe ce qui le dérange.',
       'Près de lui, il y a son premier creuset. Le tout petit, celui de ses débuts. Rapporte-le, et je t’apprendrai à t’en servir.'],
@@ -80,7 +80,7 @@ export const QUESTS = [
     reward: { gold: 250, tears: 6, crucible: true }
   },
   {
-    id: 'coulee', giver: 'ilse', title: 'La dernière coulée', goal: 'Objet attisé au Creuset', need: 1, event: 'temper',
+    id: 'coulee', giver: 'ilse', title: 'La dernière coulée', goal: 'Attiser un objet au Creuset', need: 1, event: 'temper',
     offer: ['Il s’est rallumé, tu sais. En bas. Il se rallume chaque nuit.', 'Mais avant qu’on en parle, sers-toi de son creuset. Je veux voir s’il chauffe encore.'],
     idle: 'Le Creuset est près de Tibalt. Attise un objet, n’importe lequel.',
     done: ['Il chauffe. Alors il faut que je te dise : la cloche s’est fêlée parce que j’ai sonné trop tôt. Je suis sa fille.',
@@ -107,7 +107,7 @@ export const QUESTS = [
     reward: { gold: 250, skill: 1 }
   },
   {
-    id: 'gardienne', giver: 'ilse', title: 'La Gardienne sans phare', goal: 'Maëlys vaincue', need: 1, event: 'keeper',
+    id: 'gardienne', giver: 'ilse', title: 'La Gardienne sans phare', goal: 'Vaincre Maëlys', need: 1, event: 'keeper',
     offer: ['Son phare s’est éteint le même soir que la cloche. Alors elle a mis la lanterne à la place de sa tête, et elle est descendue chercher les noyés un par un.',
       'Quand elle allume, le faisceau brûle. Tourne avec lui. C’est aussi le seul moment où elle ne se protège pas.', 'Rapporte le battant. Je veux lui dire que la cloche va sonner.'],
     idle: 'Si elle appelle une pleureuse, occupe-toi d’elle d’abord.',
@@ -127,7 +127,7 @@ export const QUESTS = [
     reward: { gold: 450, tears: 12, item: 'weapon' }
   },
   {
-    id: 'mousse', giver: 'ilse', title: 'Le mousse du Grand Retour', goal: 'Perrin conduit au Phare noir', need: 1, event: 'perrin',
+    id: 'mousse', giver: 'ilse', title: 'Le mousse du Grand Retour', goal: 'Conduire Perrin au Phare noir', need: 1, event: 'perrin',
     put: [{ zone: 'ile', kind: 'captive', count: 1 }],
     offer: ['Le Phare noir. C’est là qu’il faut la pendre. On l’entendra des landes jusqu’au large.', 'Il y a une barque sur la grève. Elle flotte à peu près. L’île, elle, n’est plus à personne : des naufrageurs s’y sont installés, avec de fausses lanternes.',
       'Il y avait un mousse au phare, Perrin. Dix ans, et la clé autour du cou. S’il est vivant, il est là-bas. S’il est là-bas, il a peur.', 'Trouve-le, et marche à sa vitesse. On n’est pas pressés à ce point.'],
@@ -136,7 +136,7 @@ export const QUESTS = [
     reward: { gold: 400, tears: 8, potions: 4, skill: 1 }
   },
   {
-    id: 'eteigneur', giver: 'ilse', title: 'Celui qui voulait la nuit', goal: 'L’Éteigneur vaincu', need: 1, event: 'snuffer',
+    id: 'eteigneur', giver: 'ilse', title: 'Celui qui voulait la nuit', goal: 'Vaincre l’Éteigneur', need: 1, event: 'snuffer',
     offer: ['Il s’appelle Corvin. Il éteignait les lampes à l’aube : c’était son métier, et il le faisait bien.', 'La nuit de la fêlure, tout s’est éteint d’un coup. Il n’avait plus rien à faire. Il a dormi pour la première fois depuis dix ans. Depuis, il s’assure que ça dure.',
       'Il souffle tout ce qui brille. Dans le noir, tu ne lui feras rien. Là-haut, il y a quatre braseros : rallume-les, encore et encore. C’est la lumière qui le blesse, pas toi.'],
     idle: 'Rallume les braseros en passant tout près. Plus il y a de lumière, plus il est fragile.',
@@ -145,7 +145,7 @@ export const QUESTS = [
     reward: { gold: 700, tears: 20, unique: 'Capuchon de Corvin' }
   },
   {
-    id: 'note', giver: 'ilse', title: 'La première note', goal: 'La cloche sonnée au pied du phare', need: 1, event: 'note',
+    id: 'note', giver: 'ilse', title: 'La première note', goal: 'Sonner la cloche au pied du phare', need: 1, event: 'note',
     put: [{ zone: 'ile', kind: 'belfry', count: 1 }],
     offer: ['Elle est là-bas. Perrin et Tibalt l’ont montée au pied du phare, entre deux grains. Trois jours qu’elle refroidit. J’ai compté. Trois.',
       'Quand elle sonnera, tout ce qui dort ici va se lever une dernière fois. Les os, les noyés, les naufrageurs. Ils ont attendu ce son plus longtemps que nous.', 'Il faudra qu’elle sonne jusqu’au bout. Tant qu’elle sonne, tiens-toi entre eux et elle. Prends des potions. Prends-en trop.'],
@@ -179,7 +179,7 @@ export const SIDES = [
     reward: { gold: 200, tears: 8, item: 'amulet' }
   },
   {
-    id: 'grisou', after: 'registre', giver: 'tibalt', title: 'Grisou a pris l’air', goal: 'Grisou ramené au camp', need: 1, event: 'grisou',
+    id: 'grisou', after: 'registre', giver: 'tibalt', title: 'Grisou a pris l’air', goal: 'Ramener Grisou au camp', need: 1, event: 'grisou',
     put: [{ zone: 'landes', kind: 'stray', count: 1 }],
     offer: ['Tu n’as pas vu Grisou ? Non ? Moi non plus. C’est bien le problème.', 'Il a senti les autres, dans les landes. Il est parti leur parler. C’est un optimiste.',
       'Ramène-le. Il te suivra si tu ne cours pas trop devant. Reste près de lui, et ouvre une brèche quand il est à côté de toi : il a horreur de marcher pour rien.'],
@@ -197,7 +197,7 @@ export const SIDES = [
     reward: { gold: 300, skill: 1, boon: { name: 'Noms retrouvés', text: '+8 % de trouvailles', stats: { find: 8 } } }
   },
   {
-    id: 'bague', after: 'route', giver: 'odrane', title: 'Une commande particulière', goal: 'Un anneau magique ou rare à remettre', need: 1, event: 'hand', wants: { type: 'ring', label: 'un anneau magique ou mieux' },
+    id: 'bague', after: 'route', giver: 'odrane', title: 'Une commande particulière', goal: 'Remettre un anneau magique ou rare', need: 1, event: 'hand', wants: { type: 'ring', label: 'un anneau magique ou mieux' },
     offer: ['Toi, tu reviens vivant. C’est une qualité rare chez mes fournisseurs.', 'Il me faut un anneau. Pas du laiton : quelque chose qui a une histoire. Magique, au moins. Je paie mieux que ce qu’il vaut, parce que je n’aime pas mentir aux gens qui portent des armes.'],
     idle: 'Un anneau, bleu ou mieux. Reviens me voir quand il est dans ton sac.',
     done: ['Oh. Oui. Celui-là a été porté longtemps, regarde l’usure, à l’intérieur. Par quelqu’un qui le tournait en réfléchissant.', 'Je te dois un merci et une bourse. Et si tu cherches du travail, demande-moi les contrats. Il y a toujours quelqu’un qui veut quelque chose.'],
@@ -212,7 +212,7 @@ export const SIDES = [
     reward: { gold: 500, tears: 10, pick: 'unique' }
   },
   {
-    id: 'lettre', after: 'sel', giver: 'odrane', title: 'Une bouteille à la mer', goal: 'La bouteille retrouvée sur la grève', need: 1, event: 'letter',
+    id: 'lettre', after: 'sel', giver: 'odrane', title: 'Une bouteille à la mer', goal: 'Retrouver une bouteille sur la grève', need: 1, event: 'letter',
     put: [{ zone: 'greve', kind: 'bottle', count: 1 }],
     offer: ['Tu vas sur la grève, maintenant ? Alors ouvre l’œil. S’il y a une bouteille, avec quelque chose dedans, elle est pour moi.', 'Non, je ne sais pas ce qu’il y a dedans. Ça fait quatre ans que je fouille ce que la mer rend. Tu croyais que je vendais des chapeaux par passion ?'],
     idle: 'Une bouteille. En verre. Avec du papier. Je ne peux pas être plus précise, et crois-moi, je le regrette.',
@@ -224,7 +224,7 @@ export const SIDES = [
     reward: { gold: 150, item: 'amulet' }
   },
   {
-    id: 'debout', class: 'barbare', after: 'orvain', giver: 'tibalt', title: 'La pierre debout', goal: 'Épreuve du menhir tenue', need: 1, event: 'trial',
+    id: 'debout', class: 'barbare', after: 'orvain', giver: 'tibalt', title: 'La pierre debout', goal: 'Tenir l’épreuve de la pierre', need: 1, event: 'trial',
     put: [{ zone: 'landes', kind: 'menhir', count: 1 }],
     offer: ['Tu te bats comme ceux du Nord. Il y en avait un, à la forge, quand j’étais apprenti. Il ne reculait pas. Même devant les portes, il ne reculait pas. Il fallait pousser.', 'Il y a une pierre à eux, dans les landes. Ils s’y mettaient dos à dos, et ils tenaient jusqu’à ce que ça s’arrête. C’était leur façon de prier.',
       'Reste dans le cercle. Quarante secondes. Si tu en sors, la pierre se tait et tu recommences.'],

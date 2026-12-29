@@ -353,7 +353,7 @@ function progress(event, amount = 1, what = null) {
   }
   persist(); updateQuest();
 }
-const lineOf = ({ q, s }) => s.state === 'offer' ? `Parlez à ${firstName(q.giver)}` : s.state === 'ready' ? `Retournez voir ${firstName(q.giver)}` : q.need > 1 ? `${q.goal} : ${s.count} / ${q.need}` : q.goal.replace(/ vaincue?$/, m => ` : à vaincre`);
+const lineOf = ({ q, s }) => s.state === 'offer' ? `Parlez à ${firstName(q.giver)}` : s.state === 'ready' ? `Retournez voir ${firstName(q.giver)}` : q.need > 1 ? `${q.goal} : ${s.count} / ${q.need}` : q.goal;
 function questLine() { const t = tracked(character); return t ? lineOf(t) : 'Journal'; }
 function updateQuest() { $('questText').textContent = questLine(); refreshCamp(); if (world && !world.camp) adventure.aim(); }
 function refreshCamp() {
@@ -520,10 +520,11 @@ function journalPages(add, entry) {
   if (journalTab === 0) {
     const now = chapterOf(character), done = chaptersDone(character);
     add('div', `Acte I : ${done} quête${done > 1 ? 's' : ''} sur ${CHAPTERS.length}`, 'section-label');
+    const main = list.find(e => e.main); if (main) card(main); // ce qu'il faut faire maintenant, tout en haut
     CHAPTERS.forEach((k, i) => {
       const all = k.steps.every(id => passed(character, id)), here = i === now && current(character);
       add('div', `${all ? '✓' : here ? '▸' : '·'} ${all || i <= now ? k.title : '…'}`, all ? 'chapter done' : here ? 'chapter now' : 'chapter');
-      if (here) { for (const id of k.steps) if (passed(character, id)) add('div', `✓ ${questOf(id).title}`, 'sub step'); card(list.find(e => e.main)); const left = k.steps.length - k.steps.indexOf(current(character).id) - 1; if (left) add('div', `Encore ${left} étape${left > 1 ? 's' : ''} ensuite`, 'sub step'); }
+      if (here) { for (const id of k.steps) if (passed(character, id)) add('div', `✓ ${questOf(id).title}`, 'sub step'); const left = k.steps.length - k.steps.indexOf(current(character).id) - 1; if (left) add('div', `Encore ${left} étape${left > 1 ? 's' : ''} ensuite`, 'sub step'); }
     });
     if (!current(character)) add('p', 'La cloche sonne, le phare tourne, et un autre feu répond derrière la mer. La suite viendra.');
     if (character.contract) { const k = character.contract; add('div', 'Contrat d’Odrane', 'section-label'); add('p', `${k.goal} : ${k.count} / ${k.need}. Paiement : ${k.gold} or, ${k.tears} larmes.`); }
@@ -1283,12 +1284,12 @@ function updateEnemies(dt) {
       if (e.type === 'charognard') sound('belement', e, { rate: e.legend ? 0.6 : e.champion ? 0.75 : 1, gap: 250 });
       if (e.legend) { sound('rugissement', e, { rate: 1.25 }); say(`${e.name} !`); }
       if (e.boss) { sound(e.type === 'eteigneur' ? 'souffleNoir' : e.type === 'gardienne' ? 'corne' : 'rugissement', e); if (e.type === 'eteigneur') { say('Corvin souffle les braseros. Rallumez-les en passant tout près !'); toast = 5; } updateTheme(); if (glass.active() && BOSS_WORDS[e.type] && e.type !== 'eteigneur') { say(BOSS_WORDS[e.type].replace('Isaure', isaureName(character))); toast = 5; } }
-    } else if (!world.grid && d > 480) { e.awake = false; continue; }
+    } else if (!world.grid && d > 480 && !e.called) { e.awake = false; continue; }
     if ((e.voice -= dt) <= 0) { e.voice = 4 + Math.random() * 6; if (IDLE_SOUND[e.type]) sound(IDLE_SOUND[e.type], e, { rate: e.legend ? 0.62 : e.champion ? 0.8 : 1, gap: 400 }); }
     e.veiled = e.ai !== 'support' && alive.some(o => o.ai === 'support' && o.alive && o.awake && !(o.stun > 0) && Math.hypot(o.x - e.x, o.y - e.y) < FAMILIES.pleureuse.veil);
     e.animTime = Math.max(0, e.animTime - dt); e.open = Math.max(0, e.open - dt);
     if (e.strike > 0) { // coup de mêlée en cours : on peut encore l'esquiver
-      if ((e.strike -= dt) <= 0 && d < 30 + e.radius + (prey.still ? prey.radius : 0)) { if (prey !== player) { prey.hp -= e.damage; prey.flash = 0.15; if (prey.kind) sound(prey.still ? 'impactFonte' : 'impactLaine', e, { gap: 300 }); continue; } hurtPlayer(e.damage, e); if (FAMILIES[e.type].slow) player.slow = FAMILIES[e.type].slow; if (TRAITS[e.trait]?.drain) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * TRAITS[e.trait].drain); }
+      if ((e.strike -= dt) <= 0 && d < 30 + e.radius + (prey.still ? prey.radius : 0)) { if (prey !== player) { prey.hp -= e.damage * (prey.still ? 0.6 : 1); prey.flash = 0.15; if (prey.kind) sound(prey.still ? 'impactFonte' : 'impactLaine', e, { gap: 300 }); continue; } hurtPlayer(e.damage, e); if (FAMILIES[e.type].slow) player.slow = FAMILIES[e.type].slow; if (TRAITS[e.trait]?.drain) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * TRAITS[e.trait].drain); }
       continue;
     }
     if (e.charge) { (e.ai === 'diver' ? updateDive : updateCharge)(e, dt); continue; }
@@ -1375,7 +1376,7 @@ const BRAINS = {
     if (d < 26 + e.radius && e.cooldown > 0.5 && !(e.nip > 0)) { e.nip = 1.3; e.strike = 0.24; animate(e, 0.45); }
     e.nip = Math.max(0, (e.nip || 0) - dt);
     if (!sees || d > f.range) stepEnemy(e, dt); else if (d < 100) stepEnemy(e, dt, true);
-    if (sees && d < f.range + 25 && e.cooldown <= 0) { e.cooldown = f.rate * (0.8 + Math.random() * 0.4); e.wind = 0.4; animate(e, 0.7); sound('lance', e); world.hazards.push({ x: prey.x, y: prey.y, radius: 42, age: 0, delay: 0.95, damage: e.damage * 1.1, oil: true, from: { x: e.x, y: e.y } }); }
+    if (sees && d < f.range + 25 && e.cooldown <= 0) { e.cooldown = f.rate * (0.8 + Math.random() * 0.4); e.wind = 0.4; animate(e, 0.7); sound('lance', e); world.hazards.push({ x: prey.x, y: prey.y, radius: 42, age: 0, delay: 0.95, damage: e.damage * 0.85, oil: true, from: { x: e.x, y: e.y } }); }
   },
   diver(e, d, sees, dt) { // tourne autour de sa proie, puis pique
     e.side ||= Math.random() < 0.5 ? -1 : 1; const a = Math.atan2(e.y - prey.y, e.x - prey.x) + e.side * 0.5, gx = prey.x + Math.cos(a) * 150, gy = prey.y + Math.sin(a) * 150, l = Math.hypot(gx - e.x, gy - e.y) || 1;
@@ -1502,7 +1503,7 @@ function updateDangers(dt) {
   world.shots = world.shots.filter(s => s.left > 0);
   for (const h of world.hazards) {
     h.age += dt;
-    if (h.age >= h.delay && !h.done) { h.done = true; if (h.mark) continue; if (h.oil) { (world.pools ||= []).push({ x: h.x, y: h.y, r: h.radius * 0.85, left: 4, damage: h.damage * 0.4 }); sound('huile', h); } if (world.ally && Math.hypot(h.x - world.ally.x, h.y - world.ally.y) < h.radius + world.ally.radius) { world.ally.hp -= h.damage * 0.5; world.ally.flash = 0.15; } sound('fracas', h, { gain: h.radius / 90, rate: 1.25 - h.radius / 300 }); if (!player.dash && Math.hypot(h.x - player.x, h.y - player.y) < h.radius + 5) hurtPlayer(h.damage); if (world.decoy && Math.hypot(h.x - world.decoy.x, h.y - world.decoy.y) < h.radius + 5) world.decoy.hp -= h.damage; }
+    if (h.age >= h.delay && !h.done) { h.done = true; if (h.mark) continue; if (h.oil) { (world.pools ||= []).push({ x: h.x, y: h.y, r: h.radius * 0.85, left: 4, damage: h.damage * 0.35 }); sound('huile', h); } if (world.ally && Math.hypot(h.x - world.ally.x, h.y - world.ally.y) < h.radius + world.ally.radius) { world.ally.hp -= h.damage * 0.5; world.ally.flash = 0.15; } sound('fracas', h, { gain: h.radius / 90, rate: 1.25 - h.radius / 300 }); if (!player.dash && Math.hypot(h.x - player.x, h.y - player.y) < h.radius + 5) hurtPlayer(h.damage); if (world.decoy && Math.hypot(h.x - world.decoy.x, h.y - world.decoy.y) < h.radius + 5) world.decoy.hp -= h.damage; }
   }
   world.hazards = world.hazards.filter(h => h.age < h.delay + 0.2);
 }
