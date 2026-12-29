@@ -21,7 +21,7 @@ export const FAMILIES = {
 // Orvain : four fermé, il encaisse ; four ouvert, il est vulnérable.
 export const FURNACE = { closed: 0.22, open: 1.7, time: 2.8 };
 // Difficulté : « Difficile » s'ouvre une fois l'acte I terminé.
-export const HARD = { hp: 1.7, damage: 1.45, level: 3, champion: 0.08, find: 40, xp: 1.35 };
+export const HARD = { hp: 1.6, damage: 1.22, level: 2, champion: 0.08, find: 40, xp: 1.35 };
 let hard = false;
 export const setHard = on => { hard = !!on; };
 const HP_PER_LEVEL = 5, DAMAGE_PER_LEVEL = 1.2, BOSS_HP_PER_LEVEL = 80;
