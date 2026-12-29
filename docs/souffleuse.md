@@ -1,6 +1,6 @@
 # La Souffleuse de verre — fiche
 
-Description validée ; le chagrin et la colère restent à valider. Rien n'est codé. Noms et chiffres sont des propositions ; l'équilibrage se fera par combats simulés, comme pour le Barbare.
+Description, chagrin et colère validés. Aucun combat n'est codé ; l'allure est dessinée (`isaure.png`), à valider. Noms et chiffres sont des propositions ; l'équilibrage se fera par combats simulés, comme pour le Barbare.
 
 ## L'idée
 
@@ -32,7 +32,7 @@ Son visage reste presque immobile, mais des larmes de verre coulent sans cesse, 
 - Peu de vie, beaucoup de mana. Attribut principal : Esprit.
 - **Vitrifier, puis briser.** Ses sorts déposent du verre sur l'ennemi. Au bout de trois couches, il est vitrifié : ralenti, translucide, et le prochain coup fort le fait éclater, ce qui blesse ses voisins.
 
-### Chagrin et colère (à valider)
+### Chagrin et colère
 
 - **Chagrin.** Les coups reçus et les ennemis brisés remplissent une jauge. Plus elle monte, plus Isaure pleure ; ses larmes tombent en éclats qui blessent ceux qui s'approchent trop.
 - **Colère.** Quand la jauge est pleine, les larmes deviennent brûlantes quelques secondes : chaque sort dépose une couche de verre de plus et les éclats portent plus loin. Mais sa Peau de verre ne la protège plus.
@@ -45,6 +45,15 @@ Branche Verre (précision)
 1. Goutte ardente (niveau 1) : une goutte suit sa cible, la brûle et dépose deux couches.
 2. Éventail d'éclats (niveau 3) : gerbe d'éclats devant elle, une couche à chaque ennemi touché.
 3. Fêlure (niveau 6) : une note pure. Tous les ennemis vitrifiés en vue éclatent en même temps. Sa compétence dominante.
+
+### Évolution finale : la Vapeur de verre
+
+Demandée par Alban. Au rang 5 de l'Éventail d'éclats, et seulement pendant la Colère, la gerbe devient un souffle continu : Isaure porte la canne à ses lèvres et expire du verre en vapeur.
+
+- Un nuage brûlant avance devant elle et reste quelques secondes au sol.
+- Les ennemis le respirent : ils se vitrifient de l'intérieur, couche après couche, même derrière une armure ou une carapace.
+- Elle ne peut pas courir en soufflant, et sa Peau de verre est déjà tombée : c'est son geste le plus puissant et le plus exposé.
+- Une Fêlure lancée ensuite fait éclater tout le nuage à la fois.
 
 Branche Souffle (enchantement)
 
