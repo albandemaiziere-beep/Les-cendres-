@@ -74,6 +74,9 @@ static void setup(void){
  case 11:biped(22,5,12,9,11.6f,18,5.5f,2.5f);if(an<2){che.x+=2.5f;hed.x+=4;hL=ad(che,V(11,9,-3));}if(an==2)slash(1,0);arms(9.4f);break;
  case 12:biped(24,4.4f,13,8.2f,12.6f,18,7.5f,4);frame(V(.25f,0,1),V(1,0,0));hR=ad(che,V(8,-10,-7));if(an==2){v k[]={{-6,-11,5},{-10,-11,8},{8,-9,6},{17,-8,2},{12,-9,-2}};hR=ad(che,key(k,5,T));frame(V(1,0,.12f),V(0,0,1));hL=ad(che,V(12,9,1));}arms(9.6f);break;
  case 14:biped(20,4,15,7.4f,10.5f,17,3,1);{float w=an==2?1:.25f+.1f*sinf(T*6.28f);hR=ad(che,V(9,-10-3*w,-6+18*w));hL=ad(che,V(9,10+3*w,-6+18*w));}arms(9.4f);break;
+ case 17:biped(24,4.6f,13,8.6f,12.6f,18,8,4.5f);if(an<2)hL=ad(che,V(11,9,-1));if(an==2)slash(1,0);arms(9.6f);if(an!=2)frame(V(.25f,-.1f,1),V(1,0,0));break;
+ case 21:biped(16,3.4f,10,6,8.4f,13,5.5f,3);arms(7);break;
+ case 20:biped(32,7,24,15,17,33,9.5f,5);if(an==2)slash(1.7f,2);arms(17.5f);break;
  case 15:biped(30,8,22,16,16,32,9,5);if(an==2)slash(1.75f,2);arms(17);break;
  case 6:biped(25,10,20,21,13.5f,30,9,5);if(an==2)slash(1.75f,2);arms(17);break;}
 }
@@ -224,7 +227,8 @@ static void plate(v q,int m,int tr,int glow){S(el(q,V(0,0,3),V(8,11,11)),m,1);S(
  if(glow){U(cap(q,V(8.3f,0,9),V(8.2f,0,-3),.9f,.9f),EMBER);U(cap(q,V(8.2f,0,3),V(7.4f,4.4f,7),.7f,.6f),EMBER);U(cap(q,V(8.2f,0,3),V(7.4f,-4.4f,7),.7f,.6f),EMBER);}else for(int i=0;i<5;i++)U(sph(q,V(8.4f-fabsf(i-2.f)*.5f,(i-2)*3.2f,8),.8f),tr);}
 
 #include "cote.h"
-static void statics(v p){if(coast(p))return;switch(A){
+#include "ile.h"
+static void statics(v p){if(coast(p)||ile(p))return;switch(A){
  case 0:case 1:{float s=A?-1:1;p.y*=s;v n=ml(p,.13f);float b=2.2f*ns(n);U(rk(p,V(0,0,6),V(16,13,13),.4f,.2f)-b*.6f,ROCK);U(rk(p,V(7,-8,3),V(10,8,8),1.1f,.3f)-b*.5f,ROCK);U(rk(p,V(-9,7,2),V(8,8,7),.2f,-.3f)-b*.4f,ROCK);if(A)U(rk(p,V(-2,-2,15),V(9,8,8),.9f,.4f)-b*.5f,ROCK);break;}
  case 2:case 3:{float s=A==3?-1:1;p.y*=s;p=rz(p,A==3?1:0);float w=1.1f*sinf(p.z*.28f);p.x-=w;v t=V(2,1,30);S(cap(p,V(0,0,-2),t,5.4f,3.2f),BARK,2);for(int i=0;i<5;i++){float a=i*1.257f;S(cap(p,V(0,0,3),V(cosf(a)*11,sinf(a)*11,-2),2.8f,1),BARK,3);}
   v b[][2]={{{2,1,28},{14,-7,45}},{{2,1,28},{-10,8,48}},{{1,0,20},{-12,-10,33}},{{2,1,30},{7,10,53}},{{14,-7,45},{25,-6,52}},{{14,-7,45},{15,-16,56}},{{-10,8,48},{-20,6,57}},{{-10,8,48},{-8,17,60}},{{-12,-10,33},{-21,-9,41}},{{7,10,53},{16,15,61}}};
@@ -319,16 +323,16 @@ static v teinte(int m,v q,float z,float ao){ // multiplicateur de couleur : usur
 static float map(v p){D=1e3;M=0;
  if(E==10){icon(p);return D;}
  if(E==9){statics(p);return D;}
- if(E!=2&&E!=13){p.z+=sink;if(fall!=0){p.z-=0;p=ry(p,E==4?-fall:fall);p.z-=fall>0&&E!=4?-2.6f*fall/1.5f:0;}}
+ if(E!=2&&E!=13&&E!=18&&E!=19){p.z+=sink;if(fall!=0){p.z-=0;p=ry(p,E==4?-fall:fall);p.z-=fall>0&&E!=4?-2.6f*fall/1.5f:0;}}
  if(layer==2){if(A>9)helm(sb(p,hed),A-10);else if(E==16)cane(p,A-1);else weapon(p,A);return D;}
- switch(E){case 16:isaure(p);break;case 0:hero(p);break;case 1:skel(p);break;case 2:ram(p);break;case 3:bell(p);break;case 4:golem(p);break;case 5:ringer(p);break;case 6:smith(p);break;case 11:drowned(p);break;case 12:harpooner(p);break;case 13:crab(p);break;case 14:weeper(p);break;case 15:keeper(p);break;}
+ switch(E){case 16:isaure(p);break;case 0:hero(p);break;case 1:skel(p);break;case 2:ram(p);break;case 3:bell(p);break;case 4:golem(p);break;case 5:ringer(p);break;case 6:smith(p);break;case 11:drowned(p);break;case 12:harpooner(p);break;case 13:crab(p);break;case 14:weeper(p);break;case 15:keeper(p);break;case 17:wrecker(p);break;case 18:cormoran(p);break;case 19:maree(p);break;case 20:snuffer(p);break;case 21:mousse(p);break;}
  return D;}
 static const v LI={-.35f,.28f,.89f};
 static int out[1];
 int main(int c,char**a){E=atoi(a[1]);A=atoi(a[2]);int cw=atoi(a[3]),chh=atoi(a[4]);float den=atof(a[5]),ax=atof(a[6]),ay=atof(a[7]);int cols=atoi(a[8]),dirs=atoi(a[9]);layer=atoi(a[10]);rage=getenv("RAGE")!=0;
  // colonnes : liste "anim:t"
  int W=cw*cols,Hh=chh*dirs;unsigned char*o=calloc(W*Hh,4);v L=nm(V(-.62f,.18f,.80f));
- const float s2=.70711f,ce=.8660f;v r=V(s2,-s2,0),d=V(s2,s2,0),u=V(-d.x*.5f,-d.y*.5f,ce),vw=V(-d.x*ce,-d.y*ce,-.5f);float bias=E==6||E==15?170:130;
+ const float s2=.70711f,ce=.8660f;v r=V(s2,-s2,0),d=V(s2,s2,0),u=V(-d.x*.5f,-d.y*.5f,ce),vw=V(-d.x*ce,-d.y*ce,-.5f);float bias=E==6||E==15||E==20||(E==9&&A==56)?(E==9?300:190):130;
  int holdA=c>13?atoi(a[13]):0;
  for(int f=0;f<cols;f++){sscanf(a[12]+f*7,"%d:%f",&an,&T);setup();
   for(int k=0;k<dirs;k++){float th=k*.785398f;float g=ST?0:th;v ro=V(cosf(g),sinf(g),0);
@@ -337,7 +341,7 @@ int main(int c,char**a){E=atoi(a[1]);A=atoi(a[2]);int cw=atoi(a[3]),chh=atoi(a[4
    for(int y=0;y<chh;y++)for(int x=0;x<cw;x++){float R=0,G=0,B=0,Al=0;
     for(int q=0;q<4;q++){float sx=(x+.25f+.5f*(q&1)-ax)/den/1.018f,sy=(ay-(y+.25f+.5f*(q>>1)))/den/1.018f;v w=ad(ad(ml(r,sx),ml(u,sy)),ml(vw,-bias));v p0=LOC(w);
      // sol : intersection z=0
-     float tg=p0.z/-vd.z,t=0;int hit=0;float dd=0;for(int i=0;i<140;i++){v p=ad(p0,ml(vd,t));dd=map(p);if(dd<.09f){hit=1;break;}t+=dd*.86f;if(E==10?t>260:t>tg+(ST?1:6)){break;}}
+     float tg=p0.z/-vd.z,t=0;int hit=0;float dd=0;for(int i=0;i<200;i++){v p=ad(p0,ml(vd,t));dd=map(p);if(dd<.09f){hit=1;break;}t+=dd*.86f;if(E==10?t>260:t>tg+(ST?1:6)){break;}}
      if(hit&&layer==2){int sv=A;layer=1;A=holdA;float tt=0;int hb=0;for(int i=0;i<110;i++){float e=map(ad(p0,ml(vd,tt)));if(e<.09f){hb=1;break;}tt+=e*.86f;if(tt>t)break;}A=sv;layer=2;if(hb&&tt<t-.3f)hit=0;if(!hit)continue;}
      if(!hit){if(layer==2||(E==10||(E==9&&WALL)))continue;v p=ad(p0,ml(vd,tg));float sh=1,tt=1.5f;for(int i=0;i<26;i++){float e=map(ad(p,ml(l,tt)));if(e<.05f){sh=0;break;}sh=mn(sh,5*e/tt);tt+=mx(e,1);if(tt>80)break;}float ao=cl(map(ad(p,V(0,0,2)))/7,0,1);float hw=cw*.5f/den,ed=cl((hw-fabsf((x-cw*.5f)/den))/(hw*.45f),0,1)*cl((chh-y)/den/9,0,1);Al+=.62f*ed*(1-sh*(.45f+.55f*ao));continue;}
      v p=ad(p0,ml(vd,t));map(p);int m=M;float e=.12f;v n=V(0,0,0);v ks[4]={{1,-1,-1},{-1,-1,1},{-1,1,-1},{1,1,1}};for(int i=0;i<4;i++)n=ad(n,ml(ks[i],map(ad(p,ml(ks[i],e)))));n=nm(n);

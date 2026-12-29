@@ -12,8 +12,19 @@ const LEVELS = {
 // pages : pages du registre déjà retrouvées ; chaque niveau en cache jusqu'à trois.
 const HOLD = { name: 'Cale du Grand Retour', rooms: 6, size: 28, look: 'bois', props: ['tonneaux', 'pieux'], up: 'Vers la grève', legend: 'greve', weights: { noye: 4, harponneur: 2.5, crabe: 1.5, pleureuse: 1.6 }, boss: 'gardienne' };
 
+// Le Phare noir : trois étages, et la lanterne tout en haut.
+const TOWER = {
+  1: { name: 'Phare noir, escalier noyé', rooms: 7, size: 27, weights: { maree: 3, noye: 3, cormoran: 1.5, naufrageur: 1.5 } },
+  2: { name: 'Phare noir, salle des veilleurs', rooms: 7, size: 27, weights: { naufrageur: 3, cormoran: 2.5, maree: 2, pleureuse: 0.8 } },
+  3: { name: 'Phare noir, la lanterne', rooms: 4, size: 24, weights: { naufrageur: 2, cormoran: 2, maree: 2 }, boss: 'eteigneur' }
+};
+const REGIONS = {
+  landes: depth => LEVELS[depth], cote: () => HOLD,
+  ile: depth => ({ ...TOWER[depth], look: 'phare', props: ['tonneaux', 'crates'], up: depth === 1 ? 'Vers l’île' : 'Redescendre', down: 'Monter', legend: 'ile', chest: 'Coffre du gardien' })
+};
+
 export function createDungeon(depth, level, pages = 0, random = Math.random, region = 'landes') {
-  const coast = region === 'cote', cfg = coast ? HOLD : LEVELS[depth], n = cfg.size, grid = new Uint8Array(n * n), rooms = [];
+  const cfg = REGIONS[region](depth), coast = region === 'cote', n = cfg.size, grid = new Uint8Array(n * n), rooms = [];
   const int = (a, b) => a + Math.floor(random() * (b - a + 1));
   const carve = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i > 0 && j > 0 && i < n - 1 && j < n - 1) grid[j * n + i] = 1; };
 
@@ -41,7 +52,7 @@ export function createDungeon(depth, level, pages = 0, random = Math.random, reg
   const at = (i, j) => ({ x: i * CELL, y: j * CELL });
 
   const world = {
-    name: cfg.name, depth, region, look: cfg.look, ground: coast ? 'planches' : 'dalles', seed: int(1, 1e9), radius: Infinity, size: n, grid,
+    name: cfg.name, depth, region, look: cfg.look, ground: coast ? 'planches' : region === 'ile' ? 'carreaux' : 'dalles', seed: int(1, 1e9), radius: Infinity, size: n, grid,
     seen: new Uint8Array(n * n), visible: new Uint8Array(n * n), flow: null, lastCell: -1,
     enemies: [], loot: [], effects: [], waves: [], rings: [], shots: [], hazards: [], scenery: [],
     places: [{ kind: 'up', name: cfg.up || (depth === 1 ? 'Vers les landes' : 'Remonter'), ...at(start.cx, start.cy), radius: 0 }]
@@ -49,17 +60,19 @@ export function createDungeon(depth, level, pages = 0, random = Math.random, reg
   if (cfg.boss) {
     world.boss = makeEnemy(cfg.boss, end.cx * CELL, end.cy * CELL, level + depth, random);
     world.enemies.push(world.boss);
-  } else world.places.push({ kind: 'down', name: 'Descendre', ...at(end.cx, end.cy), radius: 0 });
+    // Les quatre braseros de la lanterne : voir l'Éteigneur dans main.js.
+    if (cfg.boss === 'eteigneur') world.braziers = [[1, 1], [end.w - 2, 1], [1, end.h - 2], [end.w - 2, end.h - 2]].map(([i, j]) => { const b = { ...at(end.x + i, end.y + j), type: 'brasero_froid', radius: 9, size: 1, lit: false, rest: 0 }; world.scenery.push(b); return b; });
+  } else world.places.push({ kind: 'down', name: cfg.down || 'Descendre', climb: region === 'ile', ...at(end.cx, end.cy), radius: 0 });
 
   const quiet = rooms.filter(r => r !== start && r !== end);
   for (const r of quiet.slice().sort(() => random() - 0.5).slice(0, 3)) {
-    world.places.push({ kind: 'chest', name: 'Coffre de fonderie', ...at(r.x + 1, r.y + 1), radius: 14 });
+    world.places.push({ kind: 'chest', name: cfg.chest || 'Coffre de fonderie', ...at(r.x + 1, r.y + 1), radius: 14 });
   }
-  const missing = coast ? 0 : Math.max(0, Math.min(3, depth * 3 - Math.max(pages, depth * 3 - 3)));
+  const missing = region !== 'landes' ? 0 : Math.max(0, Math.min(3, depth * 3 - Math.max(pages, depth * 3 - 3)));
   quiet.slice().sort(() => random() - 0.5).slice(0, missing).forEach(r => world.places.push({ kind: 'page', name: 'Registre', ...at(r.x + 1, r.y + r.h - 2), radius: 8 }));
   if (quiet.length && random() < 0.45) { const r = quiet[int(0, quiet.length - 1)]; world.enemies.push(makeLegend(cfg.legend || 'fonderie', r.cx * CELL, r.cy * CELL, level + depth - 1, random)); }
   for (const r of rooms) {
-    if (r.arena || (r.w > 4 && r.h > 4 && r !== start)) for (const [i, j] of [[r.w - 2, 1], [r.w - 2, r.h - 2]]) {
+    if (!(r.arena && world.braziers) && (r.arena || (r.w > 4 && r.h > 4 && r !== start))) for (const [i, j] of [[r.w - 2, 1], [r.w - 2, r.h - 2]]) {
       if (random() < 0.7) world.scenery.push({ ...at(r.x + i, r.y + j), type: (cfg.props || ['pillar', 'crucible'])[random() < 0.5 ? 0 : 1], radius: 15, size: 1 });
     }
     if (r === start || r.arena) continue;

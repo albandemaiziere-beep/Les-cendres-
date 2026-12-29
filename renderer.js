@@ -78,33 +78,49 @@ function drawFire(ctx) {
   }
 }
 
+function drawMark(ctx, p, mark) {
+  overlay.push(() => {
+    ctx.save(); ctx.translate(p.x, p.y);
+    const y = -80 + Math.sin(performance.now() / 260) * 3, big = mark === 'ready' ? 1.3 : 1;
+    shape(ctx, '#3a1408', [[0, y - 13 * big], [8 * big, y], [0, y + 13 * big], [-8 * big, y]]);
+    shape(ctx, mark === 'ready' ? '#ffd36e' : '#ff8b36', [[0, y - 9 * big], [5 * big, y], [0, y + 9 * big], [-5 * big, y]]);
+    ctx.restore();
+  });
+}
+
+// Compagnon à protéger : Grisou, Perrin, ou la cloche.
+function drawAlly(ctx, p, a) {
+  if (a.sprite) drawFigure(ctx, a.sprite, p.x, p.y, direction(a.dir), 'walk', a.moving ? a.step : 0, a.scale || 1, a.flash > 0 ? 'rgba(255,70,40,0.5)' : null);
+  overlay.push(() => {
+    const y = p.y - (a.still ? 84 : a.kind === 'perrin' ? 52 : 34), wide = a.still ? 40 : 17;
+    ctx.fillStyle = '#100d0b'; ctx.fillRect(p.x - wide - 1, y, wide * 2 + 2, 6); ctx.fillStyle = a.hp < a.maxHp * 0.35 ? '#e0703a' : '#7fae6a'; ctx.fillRect(p.x - wide, y + 1, wide * 2 * Math.max(0, a.hp / a.maxHp), 4);
+    ctx.font = '13px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#0c0a08'; ctx.strokeText(a.name, p.x, y - 5); ctx.fillStyle = '#d6e3b8'; ctx.fillText(a.name, p.x, y - 5);
+  });
+}
+
 function drawPlace(ctx, p, place, active) {
-  if (place.kind === 'page' && place.opened) return;
+  if ((place.kind === 'page' || place.kind === 'quest') && place.opened) return;
   ctx.save(); ctx.translate(p.x, p.y);
   let top = -52;
   if (active) { ctx.strokeStyle = '#f0c070'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 1, 26, 13, 0, 0, Math.PI * 2); ctx.stroke(); }
   if (place.kind === 'merchant') {
-    top = -58; drawDecor(ctx, 'merchant', 0, 0);
+    top = -58; drawDecor(ctx, 'merchant', 0, 0); if (place.mark) drawMark(ctx, p, place.mark);
+  } else if (place.figure) {
+    top = -place.tall - 6; drawFigure(ctx, place.figure === 'stray' ? 'charognard' : 'sonneuse', 0, 0, 1, 'walk', 0, place.figure === 'stray' ? 0.7 : 1);
   } else if (place.art) {
-    top = -78; drawDecor(ctx, place.art, 0, 0);
+    top = -(place.tall || 72) - 6; drawDecor(ctx, place.art, 0, 0, 1, place.kind === 'shrine' && place.opened);
   } else if (place.kind === 'buoy') {
     top = -64; ctx.rotate(Math.sin(performance.now() / 900) * 0.05); drawDecor(ctx, 'bouee', 0, 0);
   } else if (place.kind === 'down' || place.kind === 'up') {
     top = -36;     shape(ctx, '#5b554f', [[-40, 0], [0, -20], [40, 0], [0, 20]]);
-    const down = place.kind === 'down';
+    const down = place.kind === 'down' && !place.climb;
     for (let i = 0; i < 4; i++) shape(ctx, (down ? ['#3b3632', '#2c2826', '#1d1a1a', '#0d0b0c'] : ['#6b645b', '#80776b', '#978c7c', '#b1a48f'])[i], [[-31 + i * 8, 0], [i * 4 - 0, -15 + i * 2], [31, 0], [i * 4, 15 - i * 2]]);
     if (down) { ctx.fillStyle = '#ff7a2455'; ctx.beginPath(); ctx.ellipse(12, 0, 14, 7, 0, 0, Math.PI * 2); ctx.fill(); }
   } else if (place.kind === 'stash' || place.kind === 'chest') {
     top = -34; drawDecor(ctx, place.opened ? 'chestopen' : 'chest', 0, 0);
   } else if (place.kind === 'npc') {
     top = -58; drawDecor(ctx, place.who, 0, 0);
-    if (place.mark) overlay.push(() => {
-      ctx.save(); ctx.translate(p.x, p.y);
-      const y = -80 + Math.sin(performance.now() / 260) * 3, big = place.mark === 'ready' ? 1.3 : 1;
-      shape(ctx, '#3a1408', [[0, y - 13 * big], [8 * big, y], [0, y + 13 * big], [-8 * big, y]]);
-      shape(ctx, place.mark === 'ready' ? '#ffd36e' : '#ff8b36', [[0, y - 9 * big], [5 * big, y], [0, y + 9 * big], [-5 * big, y]]);
-      ctx.restore();
-    });
+    if (place.mark) drawMark(ctx, p, place.mark);
   } else if (place.kind === 'pet') {
     top = -34; drawFigure(ctx, 'charognard', 0, 0, 1, 'walk', 0, 0.7);
   } else if (place.kind === 'crucible') {
@@ -122,6 +138,7 @@ function drawPlace(ctx, p, place, active) {
     slit(17, 70, '#c2461b'); slit(11, 60, '#ff9d3f'); slit(6, 46, '#2a0f08');
   }
   ctx.restore();
+  if (place.kind === 'shrine' && place.opened) return;
   overlay.push(() => {
     ctx.font = '13px Georgia, serif'; ctx.textAlign = 'center';
     const width = ctx.measureText(place.name).width + 12;
@@ -199,7 +216,7 @@ function drawGlassState(ctx, p, e, top, scale) {
 
 const GLAZE = 'rgba(165,235,250,0.62)';
 const CHAMPION = 'rgba(70,125,235,0.38)', LEGEND = 'rgba(225,60,30,0.34)', HIT = 'rgba(255,240,215,0.6)';
-const barHeight = { noye: 66, harponneur: 70, crabe: 46, pleureuse: 70, squelette: 58, charognard: 48, souffleur: 60, gangue: 66, sonneuse: 74 };
+const barHeight = { naufrageur: 70, cormoran: 58, maree: 44, noye: 66, harponneur: 70, crabe: 46, pleureuse: 70, squelette: 58, charognard: 48, souffleur: 60, gangue: 66, sonneuse: 74 };
 
 function drawCorpse(ctx, p, c) {
   ctx.globalAlpha = Math.min(1, Math.max(0, (14 - c.age) / 3));
@@ -331,8 +348,8 @@ function drawDungeon(ctx, w, h, world, player, project, actors) {
       continue;
     }
     const hides = floor(i - 1, j) || floor(i, j - 1) || floor(i - 1, j - 1);
-    const name = world.look === 'bois' ? `cloison${hides ? 2 + v % 2 : v === 0 ? 1 : 0}` : `wall${(hides ? 3 : 0) + (v === 0 && !hides ? 2 : v % 2)}`;
-    if (name === 'wall2') addLamp(p.x + 24, p.y - 20, false); else if (name === 'cloison1') addLamp(p.x + 26, p.y - 26, true);
+    const name = world.look === 'bois' ? `cloison${hides ? 2 + v % 2 : v === 0 ? 1 : 0}` : `${world.look === 'phare' ? 'mur' : 'wall'}${(hides ? 3 : 0) + (v === 0 && !hides ? 2 : v % 2)}`;
+    if (name === 'wall2' || name === 'mur2') addLamp(p.x + 24, p.y - 20, false); else if (name === 'cloison1') addLamp(p.x + 26, p.y - 26, true);
     actors.push({ depth: (i + j) * CELL, draw: () => drawDecor(ctx, name, p.x, p.y, 1, !lit) });
   }
 }
@@ -363,6 +380,9 @@ function drawMap(ctx, world, player, at) {
   ctx.globalAlpha = 0.8;
   ctx.drawImage(plan.canvas, ox - n * s - 3, oy - 3, plan.w, plan.h);
   for (const p of world.places) if (isSeen(world, p) && !p.opened) dot(p.x / CELL, p.y / CELL, p.kind === 'chest' ? '#e6c45f' : p.kind === 'page' ? '#e8dcc0' : '#ff8b36', 5);
+  if (world.reveal) for (const e of world.enemies) if (e.alive && e.champion) dot(e.x / CELL, e.y / CELL, e.legend ? '#ff5a3a' : '#7fb0ff', 5);
+  for (const b of world.braziers || []) if (isSeen(world, b)) dot(b.x / CELL, b.y / CELL, b.lit ? '#ffb347' : '#5a5148', 5);
+  if (world.ally) dot(world.ally.x / CELL, world.ally.y / CELL, '#a9d98a', 5);
   dot(player.x / CELL, player.y / CELL, '#ffffff', 5);
   ctx.globalAlpha = 1;
 }
@@ -382,13 +402,25 @@ function drawBossBar(ctx, w, h, boss) {
   ctx.fillStyle = '#0c0a08d9'; ctx.fillRect(x - 6, y - 24, width + 12, 38);
   ctx.fillStyle = '#3a1712'; ctx.fillRect(x, y, width, 8);
   ctx.fillStyle = '#d9501f'; ctx.fillRect(x, y, width * Math.max(0, boss.hp / boss.maxHp), 8);
-  ctx.font = '14px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f0d3a0'; ctx.fillStyle = boss.open > 0 ? '#ffb347' : '#f0d3a0'; ctx.fillText(boss.open > 0 ? boss.type === 'gardienne' ? 'Lampe allumée : frappez !' : 'Four ouvert : frappez !' : boss.name, w / 2, y - 7);
+  ctx.font = '14px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f0d3a0'; ctx.fillStyle = boss.open > 0 ? '#ffb347' : '#f0d3a0'; ctx.fillText(boss.type === 'eteigneur' ? `Corvin l’Éteigneur · feux allumés : ${boss.lights || 0} sur 4` : boss.open > 0 ? boss.type === 'gardienne' ? 'Lampe allumée : frappez !' : 'Four ouvert : frappez !' : boss.name, w / 2, y - 7);
 }
 
 // Effets au sol des compétences.
 function drawGroundFx(ctx, world, player, project) {
+  if (world.aura) { const p = project(player), k = 1 + 0.06 * Math.sin(performance.now() / 240); ctx.globalAlpha = 0.5; ctx.strokeStyle = world.aura; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, 25 * k, 12.5 * k, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+  if (world.mark) { // cercle de l'épreuve
+    const m = world.mark, p = project(m); ctx.lineWidth = 3; ctx.strokeStyle = m.on ? '#e9c27a' : '#8a5a48'; ctx.fillStyle = m.on ? '#e9c27a1c' : '#8a5a4814'; ctx.beginPath(); ctx.ellipse(p.x, p.y, m.r * 1.02, m.r * 0.51, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fff0c0'; ctx.beginPath(); ctx.ellipse(p.x, p.y, m.r * 1.02, m.r * 0.51, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * m.k); ctx.stroke();
+  }
+  for (const o of world.pools || []) { // huile en feu
+    const p = project(o), k = Math.min(1, o.left), t = performance.now() / 90;
+    ctx.globalAlpha = 0.75 * k; ctx.fillStyle = '#1b1210'; ctx.beginPath(); ctx.ellipse(p.x, p.y, o.r * 1.02, o.r * 0.51, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 0.4 * k; ctx.fillStyle = '#ff7a24'; ctx.beginPath(); ctx.ellipse(p.x, p.y, o.r * 0.86, o.r * 0.42, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = k;
+    for (let i = 0; i < 7; i++) { const a = i * 2.4, r = o.r * 0.75 * Math.sqrt((i + 0.5) / 7), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r * 0.5, h = 13 + Math.sin(t + i * 2) * 5; shape(ctx, i % 2 ? '#ffa23e' : '#ff7a24', [[x - 5, y], [x, y - h], [x + 5, y]]); }
+    ctx.globalAlpha = 1;
+  }
   for (const z of world.hazards) {
     const p = project(z), k = Math.min(1, z.age / z.delay), hot = z.age >= z.delay;
+    if (z.from && !hot) { const a = project(z.from), x = a.x + (p.x - a.x) * k, y = a.y + (p.y - a.y) * k - 30 - Math.sin(k * Math.PI) * 60; ctx.globalAlpha = 1; ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#6b4a2b'; ctx.fillRect(x - 2, y - 9, 4, 5); }
     ctx.globalAlpha = hot ? 0.8 : 0.5; ctx.fillStyle = hot ? '#ffb04d' : '#a32a1a55'; ctx.strokeStyle = '#ff5a2e'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(p.x, p.y, z.radius * 1.02, z.radius * 0.51, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     if (!hot) { ctx.fillStyle = '#ff5a2e88'; ctx.beginPath(); ctx.ellipse(p.x, p.y, z.radius * 1.02 * k, z.radius * 0.51 * k, 0, 0, Math.PI * 2); ctx.fill(); }
@@ -464,6 +496,23 @@ function drawEffects(ctx, effects, project) {
   ctx.globalAlpha = 1;
 }
 
+// Le phare rallumé : deux grands faisceaux qui tournent au-dessus de l'île.
+function drawBeam(ctx, w, h, p, k) {
+  const t = performance.now() / 1700, x = p.x, y = p.y - 158, l = (w + h) * 0.9;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const side of [0, Math.PI]) {
+    const a = t + side, reach = 0.35 + 0.65 * Math.abs(Math.cos(a)), g = ctx.createLinearGradient(x, y, x + Math.cos(a) * l * reach, y + Math.sin(a) * l * 0.42);
+    g.addColorStop(0, `rgba(255,246,205,${0.62 * k})`); g.addColorStop(1, 'rgba(255,230,170,0)'); shape(ctx, g, [[x, y], [x + Math.cos(a - 0.09) * l, y + Math.sin(a - 0.09) * l * 0.45], [x + Math.cos(a + 0.09) * l, y + Math.sin(a + 0.09) * l * 0.45]]);
+  }
+  const halo = ctx.createRadialGradient(x, y, 2, x, y, 80); halo.addColorStop(0, `rgba(255,250,220,${k})`); halo.addColorStop(1, 'rgba(255,235,180,0)'); ctx.fillStyle = halo; ctx.fillRect(x - 80, y - 80, 160, 160); ctx.restore();
+}
+// Vu du camp, après l'acte I : un point, puis rien, puis un point.
+function drawFar(ctx, w, h) {
+  const t = (performance.now() / 1000) % 5, k = t < 1.4 ? Math.sin(t / 1.4 * Math.PI) : 0; if (k <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(w * 0.82, -40, 4, w * 0.82, -40, Math.max(w, h) * 0.75);
+  g.addColorStop(0, `rgba(255,244,205,${0.5 * k})`); g.addColorStop(0.3, `rgba(190,215,235,${0.14 * k})`); g.addColorStop(1, 'rgba(150,190,220,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore();
+}
+
 export function render(ctx, w, h, player, world, target, place, map, quality = 1) {
   ctx.fillStyle = '#060607';
   ctx.fillRect(0, 0, w, h);
@@ -493,6 +542,7 @@ export function render(ctx, w, h, player, world, target, place, map, quality = 1
   for (const e of world.enemies) if (e.alive && isVisible(world, e)) add(e, p => drawEnemy(ctx, p, e, e === target));
   for (const o of world.places) if (isSeen(world, o)) add(o, p => drawPlace(ctx, p, o, o === place));
   add(player, p => drawHero(ctx, p, player));
+  if (world.ally) add(world.ally, p => drawAlly(ctx, p, world.ally));
   if (world.decoy) add(world.decoy, p => drawDecoy(ctx, p, world.decoy));
   for (const b of world.bolts || []) add(b, p => drawBolt(ctx, p, b));
   for (const m of world.mists || []) add(m, p => drawVapour(ctx, p, m), -20);
@@ -511,7 +561,10 @@ export function render(ctx, w, h, player, world, target, place, map, quality = 1
     }
   }
 
+  if (world.boss?.type === 'eteigneur') world.boss.lights = world.braziers.filter(b => b.lit).length;
   drawLight(ctx, w, h, world, player, project, quality);
+  if (world.dawn && world.tower) drawBeam(ctx, w, h, project(world.tower), world.dawn);
+  if (world.beacon) drawFar(ctx, w, h);
   if (world.preview) drawPreview(ctx, world.preview, player, project);
   for (const draw of overlay) draw();
 

@@ -1,6 +1,8 @@
-import { xpToNext, derive, appearance, BAG_MAX } from './data.js';
+import { xpToNext, derive, appearance, setBoost, BAG_MAX } from './data.js';
 import { STAT_LABELS, TYPE_LABELS, SLOTS, CLASS_LABELS, uniquesFor, ownerOf, setLootClass, baseOf, rollItem, makeUnique } from './items.js';
-import { PEOPLE, QUESTS, PAGES, TALK } from './story.js';
+import { CHAPTERS, NAMES, PEOPLE, QUESTS, PAGES, SHARDS, TALK } from './story.js';
+import { accept, advance, allSides, chapterOf, chaptersDone, current, drawContract, finish, forGiver, known, markOf, passed, questOf, running, sidesOf, stateOf, tracked } from './quetes.js';
+import { createAdventure, zoneKey } from './aventure.js';
 import { MAX_TEMPER, TEMPER_COST, IMPRINT_COST, UNLOCK, meltValue, recastCost, temperGain, temper, recast, imprint, FUSION, fusionOdds, fuse } from './forge.js';
 import { unlock, play, setTheme, setVolume, volume } from './audio.js';
 import { SKILLS, attributesOf, MAX_RANK, POINTS_PER_LEVEL, skillAt, lockReason, learn, freshBuild } from './skills.js';
@@ -12,11 +14,11 @@ import { createGlass } from './verre.js';
 import { SEATS, lateScene, moodOf, owesTalk, vowOf } from './choix.js';
 import { BOSS_WORDS, REACTIONS, chatter, epilogue, isaureName, linesFor, makePeace } from './isaure.js';
 import { load, loadAll } from './sprites.js';
-import { FAMILIES, FURNACE, TRAITS, makeEnemy } from './monsters.js';
+import { FAMILIES, FURNACE, LEGENDS, TRAITS, HARD, makeEnemy, setHard } from './monsters.js';
 import { createDungeon } from './dungeon.js';
 import { DASH, LINE, aimAt, nearest, pickFocus, zoneOf } from './visee.js';
 import { isFloor, isVisible, isSeen, updateVision, pathDirection } from './grid.js';
-import { createWorld, createCoast, dropLoot, openChest, spawnEnemy, moveActor, separate, steer } from './world.js';
+import { createWorld, createCoast, createIsle, dropLoot, openChest, spawnEnemy, moveActor, separate, steer } from './world.js';
 import { createCamp, rollStock, buyPrice, sellPrice, POTION_PRICE, DEATH_GOLD_LOSS, BAG_STEP, BAG_PRICES, ARRIVAL, CAMP_BREACH, CRUCIBLE } from './camp.js';
 import { decorate } from './lumiere.js';
 import { worldToScreen, screenToWorldDirection, render } from './renderer.js';
@@ -25,6 +27,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const HINT = 'Touchez un ennemi pour l’attaquer.';
 const REACH = 42;
+const LETTER_DISCOUNT = 0.75; // Odrane, si elle connaît la vérité
 const EASY_DAMAGE = 0.7; // mode facile : les ennemis frappent 30 % moins fort
 const STRIDE = 98; // distance parcourue en deux foulées
 const POTION_DELAY = 6;
@@ -80,17 +83,17 @@ const shown = new Map();
 function put(key, value, write) { if (shown.get(key) !== value) { shown.set(key, value); write(value); } }
 
 const persist = () => saveCharacter(character);
-const paused = () => ['inventoryOverlay', 'heroOverlay', 'tradeOverlay', 'soundOverlay', 'talkOverlay', 'journalOverlay', 'forgeOverlay', 'travelOverlay', 'testOverlay', 'rosterOverlay'].some(id => !$(id).classList.contains('hidden'));
+const paused = () => ['inventoryOverlay', 'heroOverlay', 'tradeOverlay', 'soundOverlay', 'talkOverlay', 'journalOverlay', 'forgeOverlay', 'travelOverlay', 'testOverlay', 'rosterOverlay', 'actOverlay'].some(id => !$(id).classList.contains('hidden'));
 function say(text) { shown.delete('message'); $('message').textContent = text; toast = 2.7; }
 // Joue un son à l'endroit où il se produit, par rapport au héros.
 function sound(name, o = null, options = {}) {
   const at = o && player ? { x: (o.x - o.y - player.x + player.y) * 0.72, y: (o.x + o.y - player.x - player.y) * 0.36 } : null;
   play(name, { at, ...options });
 }
-const HIT_SOUND = { squelette: 'impactOs', charognard: 'impactLaine', souffleur: 'impactFonte', gangue: 'impactRoche', sonneuse: 'impactTissu', fondeur: 'impactFonte', noye: 'impactTissu', harponneur: 'impactTissu', crabe: 'impactCoque', pleureuse: 'impactTissu', gardienne: 'impactFonte' };
-const DEATH_SOUND = { squelette: 'mortSquelette', charognard: 'mortCharognard', souffleur: 'mortSouffleur', gangue: 'mortGangue', sonneuse: 'mortSonneuse', fondeur: 'mortFondeur', noye: 'mortNoye', harponneur: 'mortNoye', crabe: 'mortCrabe', pleureuse: 'mortPleureuse', gardienne: 'mortGardienne' };
-const IDLE_SOUND = { squelette: 'cliquetis', charognard: 'belement', souffleur: 'ronflement', gangue: 'grondement', sonneuse: 'murmure', noye: 'gargouillis', harponneur: 'gargouillis', crabe: 'pinces', pleureuse: 'plainte' };
-function updateTheme() { setTheme(world.camp ? 'camp' : world.boss?.alive && world.boss.awake ? 'boss' : world.region === 'cote' ? (world.grid ? 'cale' : 'greve') : world.grid ? 'donjon' : 'landes'); }
+const HIT_SOUND = { squelette: 'impactOs', charognard: 'impactLaine', souffleur: 'impactFonte', gangue: 'impactRoche', sonneuse: 'impactTissu', fondeur: 'impactFonte', noye: 'impactTissu', harponneur: 'impactTissu', crabe: 'impactCoque', pleureuse: 'impactTissu', gardienne: 'impactFonte', naufrageur: 'impactTissu', cormoran: 'impactPlume', maree: 'impactVase', eteigneur: 'impactFonte' };
+const DEATH_SOUND = { squelette: 'mortSquelette', charognard: 'mortCharognard', souffleur: 'mortSouffleur', gangue: 'mortGangue', sonneuse: 'mortSonneuse', fondeur: 'mortFondeur', noye: 'mortNoye', harponneur: 'mortNoye', crabe: 'mortCrabe', pleureuse: 'mortPleureuse', gardienne: 'mortGardienne', naufrageur: 'mortNaufrageur', cormoran: 'mortCormoran', maree: 'mortMaree', eteigneur: 'mortEteigneur' };
+const IDLE_SOUND = { squelette: 'cliquetis', charognard: 'belement', souffleur: 'ronflement', gangue: 'grondement', sonneuse: 'murmure', noye: 'gargouillis', harponneur: 'gargouillis', crabe: 'pinces', pleureuse: 'plainte', naufrageur: 'sifflet', cormoran: 'cri', maree: 'bouillon' };
+function updateTheme() { setTheme(world.camp ? 'camp' : world.boss?.alive && world.boss.awake ? 'boss' : world.region === 'ile' ? (world.grid ? 'phare' : 'ile') : world.region === 'cote' ? (world.grid ? 'cale' : 'greve') : world.grid ? 'donjon' : 'landes'); }
 function floatText(x, y, text, color, big = false) { world.effects.push({ x, y, text, color, big, age: 0 }); }
 
 /* ---------- Voyages ---------- */
@@ -98,7 +101,7 @@ function startGame() {
   unlock();
   const d = derive(character);
   player = { x: 0, y: 0, hp: d.maxHp, mana: d.maxMana, dir: { x: 1, y: 0 }, dash: null, pull: null, slow: 0, free: 0, echo: 0, wind: 0, heal: 0, healRate: 0, swing: 0, flash: 0, step: 0, swingTime: 0.3, moving: false, dying: 0, look: appearance(character) };
-  camp = createCamp(); field = null; expedition = []; cooldowns = {}; glass.reset();
+  camp = createCamp(); field = null; expedition = []; cooldowns = {}; glass.reset(); adventure.reset(); setHard(character.hard);
   if (!character.stock) { character.stock = rollStock(character.level); persist(); }
   $('menu').classList.add('hidden');
   enterCamp('Touchez la route pour partir en expédition.');
@@ -112,7 +115,8 @@ function enter(next, x, y) {
   $('zone').textContent = world.name;
   $('returnBtn').classList.toggle('hidden', !!world.camp);
   updateVision(world, player, true); standing = passageUnder();
-  ensureQuarry(); updateHud(); updateTheme();
+  adventure.stage(); ensureQuarry(); updateHud(); updateTheme();
+  world.reveal = character.choices.brune === 'veille';
 }
 
 // Un passage se prend aussi en marchant dedans, mais jamais celui sur lequel on vient d'arriver.
@@ -125,44 +129,54 @@ function crossPassage() {
 }
 
 // Une quête en cours trouve toujours de quoi être menée à bien, même dans un lieu déjà nettoyé.
-const QUARRY = { ringer: ['sonneuse', 'landes', true], weeper: ['pleureuse', 'cote'], sheep: ['charognard', 'landes', false], coast: ['noye', 'cote'], kill: ['squelette', 'landes', false] };
+const QUARRY = { brisant: ['naufrageur', 'ile', false], ringer: ['sonneuse', 'landes', true], weeper: ['pleureuse', 'cote'], sheep: ['charognard', 'landes', false], coast: ['noye', 'cote'], kill: ['squelette', 'landes', false] };
 function ensureQuarry() {
-  const q = quest(), s = character.quest, rule = q && s.state === 'active' && QUARRY[q.event];
-  if (!rule || world.camp || (world.region || 'landes') !== rule[1] || (rule[2] !== undefined && !!world.grid !== rule[2])) return;
-  const counts = e => e.alive && !e.minion && (q.event === 'kill' || q.event === 'coast' || e.type === rule[0]);
-  let missing = q.need - s.count - world.enemies.filter(counts).length;
+  if (world.camp) return;
+  const zone = zoneKey(world), place = zone.startsWith('fonderie') ? 'fonderie' : zone;
+  for (const { q, s } of running(character)) stock(QUARRY[q.event], q.need - s.count, e => q.event === 'kill' || q.event === 'coast' || e.type === QUARRY[q.event]?.[0]);
+  const k = character.contract; // un contrat trouve lui aussi son gibier
+  if (k?.event === 'hunt' && HUNT_PLACE[k.type] === place) stock([k.type, world.region || 'landes', undefined], Math.min(6, k.need - k.count), e => e.type === k.type);
+}
+const HUNT_PLACE = { squelette: 'landes', charognard: 'landes', souffleur: 'fonderie', gangue: 'fonderie', sonneuse: 'fonderie', noye: 'greve', harponneur: 'greve', crabe: 'greve', naufrageur: 'ile', cormoran: 'ile', maree: 'ile' };
+function stock(rule, need, matches) {
+  if (!rule || (world.region || 'landes') !== rule[1] || (rule[2] !== undefined && !!world.grid !== rule[2])) return;
+  let missing = need - world.enemies.filter(e => e.alive && !e.minion && matches(e)).length;
   for (let tries = 0; missing > 0 && tries < 400; tries++) {
     const a = Math.random() * 6.283, d = 330 + Math.random() * 500, x = world.grid ? Math.random() * world.size * 64 : player.x + Math.cos(a) * d, y = world.grid ? Math.random() * world.size * 64 : player.y + Math.sin(a) * d;
     if (Math.hypot(x - player.x, y - player.y) < 300) continue;
     if (world.grid ? ![[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].every(([i, j]) => isFloor(world, x + i, y + j)) : Math.hypot(x, y) > world.radius - 60) continue;
-    world.enemies.push(makeEnemy(rule[0], x, y, character.level + (rule[1] === 'cote' ? 2 : 0), Math.random)); load(rule[0]); missing--;
+    world.enemies.push(makeEnemy(rule[0], x, y, character.level + (rule[1] === 'ile' ? 3 : rule[1] === 'cote' ? 2 : 0), Math.random)); load(rule[0]); missing--;
   }
 }
 
 function enterCamp(text) {
-  const d = derive(character);
+  const brought = world && !world.camp && adventure.leave(), d = derive(character);
   Object.assign(player, { hp: d.maxHp, mana: d.maxMana, heal: 0, dying: 0 });
   camp.places = camp.places.filter(p => p.kind !== 'breach');
   if (field) camp.places.push({ kind: 'breach', name: 'Retour à l’expédition', ...CAMP_BREACH, radius: 0 });
-  enter(camp, ARRIVAL.x, ARRIVAL.y); refreshCamp(); say(text);
+  declined = false; adventure.reset(); enter(camp, ARRIVAL.x, ARRIVAL.y); refreshCamp(); say(brought ? 'Grisou trotte jusqu’à sa place, l’air de rien. Allez voir Tibalt.' : text);
 }
 
 const COAST_SHEETS = ['greve', 'mer', 'planches', 'noye', 'harponneur', 'crabe', 'pleureuse'];
-const coastOpen = () => character.quest.index >= 6;
+const ISLE_SHEETS = ['ecueil', 'mer', 'naufrageur', 'cormoran', 'maree', 'noye', 'harponneur', 'pleureuse', 'perrin'];
+const coastOpen = () => passed(character, 'coulee');
+const isleOpen = () => passed(character, 'bronze') && (character.quest.index > QUESTS.findIndex(q => q.id === 'mousse') || character.quest.state !== 'offer');
 // Départ du camp : la route se divise à mesure que l'histoire avance.
 function openTravel() {
   if (!coastOpen() && !character.bossKills) { play('passage'); travel = () => newExpedition(); return; }
   const go = (id, dest) => { $(id).onclick = () => { hide('travelOverlay'); play('passage'); travel = () => newExpedition(dest); }; };
-  go('goLandes', 'landes'); go('goFonderie', 'fonderie'); go('goCote', 'cote');
-  $('goFonderie').disabled = !character.bossKills; $('goCote').disabled = !coastOpen();
+  go('goLandes', 'landes'); go('goFonderie', 'fonderie'); go('goCote', 'cote'); go('goIle', 'ile');
+  $('goFonderie').disabled = !character.bossKills; $('goCote').disabled = !coastOpen(); $('goIle').disabled = !isleOpen();
   stopStick(); keys = {}; show('travelOverlay');
 }
 
 function newExpedition(dest = 'landes') {
-  if (dest === 'cote') loadAll(COAST_SHEETS);
-  expedition = [dest === 'cote' ? createCoast(character.level) : createWorld(character.level)]; field = expedition[0];
+  loadAll(['decor2', ...(dest === 'cote' ? COAST_SHEETS : dest === 'ile' ? ISLE_SHEETS : [])]);
+  expedition = [dest === 'cote' ? createCoast(character.level) : dest === 'ile' ? createIsle(character.level) : createWorld(character.level)]; field = expedition[0];
+  if (dest === 'cote' && isleOpen()) { const b = { x: Math.cos(0.6) * 720, y: Math.sin(0.6) * 720 }; field.places.push({ kind: 'boat', name: 'Barque vers l’île du Phare noir', art: 'barque', tall: 40, radius: 22, ...b }); }
   character.stock = rollStock(character.level); persist();
-  enter(field, 0, 0); say(dest === 'cote' ? 'Le vent sent le sel. La flèche mène à la cale.' : 'Les landes ont changé. La flèche mène à la Fonderie.');
+  const at = field.start || { x: 0, y: 0 };
+  enter(field, at.x, at.y); say(dest === 'ile' ? 'La barque racle les rochers. Au-dessus de vous, le phare ne brille pas.' : dest === 'cote' ? 'Le vent sent le sel. La flèche mène à la cale.' : 'Les landes ont changé. La flèche mène à la Fonderie.');
   if (dest === 'fonderie') changeDepth(1);
 }
 
@@ -170,11 +184,11 @@ function newExpedition(dest = 'landes') {
 function changeDepth(step) {
   const depth = (world.depth || 0) + step;
   const region = world.region || 'landes';
-  if (depth === 1) load(region === 'cote' ? 'gardienne' : 'fondeur');
-  expedition[depth] ||= createDungeon(depth, character.level + (region === 'cote' ? 2 : 0), character.pages, Math.random, region);
+  if (region === 'ile') loadAll(['carreaux', 'eteigneur']); else if (depth === 1) load(region === 'cote' ? 'gardienne' : 'fondeur');
+  expedition[depth] ||= createDungeon(depth, character.level + (region === 'ile' ? 3 : region === 'cote' ? 2 : 0), character.pages, Math.random, region);
   const next = expedition[depth], stairs = next.places.find(p => p.kind === (step > 0 ? 'up' : 'down'));
   play('passage'); field = next; enter(next, stairs.x + 40, stairs.y + 40);
-  say(next.boss?.alive ? region === 'cote' ? 'Quelque part dans la cale, une lampe grésille.' : 'Une chaleur lourde monte du creuset…' : next.name);
+  say(next.boss?.alive ? region === 'ile' ? 'Il fait noir comme sous une pierre. Quelqu’un respire.' : region === 'cote' ? 'Quelque part dans la cale, une lampe grésille.' : 'Une chaleur lourde monte du creuset…' : next.name);
 }
 
 const dropBreach = () => { for (const w of expedition) if (w) w.places = w.places.filter(p => p.kind !== 'breach'); };
@@ -192,7 +206,8 @@ function openBreach() {
 }
 
 function interact(place) {
-  if (place.kind === 'merchant') openTrade('shop');
+  if (adventure.interact(place)) return;
+  if (place.kind === 'merchant') { if (markOf(character, 'odrane') || handable()) talkTo('odrane'); else openTrade('shop'); }
   else if (place.kind === 'stash') openTrade('stash');
   else if (place.kind === 'npc') talkTo(place.who);
   else if (place.kind === 'pet') { sound('belement', place, { rate: 1.25 }); say('Grisou vous regarde avec beaucoup de politesse.'); }
@@ -200,12 +215,14 @@ function interact(place) {
   else if (place.kind === 'page') readPage(place);
   else if (place.kind === 'gate') openTravel();
   else if (place.kind === 'buoy') ringBuoy(place)
+  else if (place.kind === 'boat') { play('vague'); travel = () => newExpedition('ile'); }
+  else if (place.kind === 'down' && place.art === 'phare' && !adventure.towerOpen()) { sound('impactFonte', place, { rate: 0.7 }); say('La porte du phare est fermée à clé. Quelqu’un, sur l’île, doit avoir cette clé.'); }
   else if (place.kind === 'down') travel = () => changeDepth(1);
   else if (place.kind === 'up') travel = () => changeDepth(-1);
-  else if (place.kind === 'chest') { if (!place.opened) { openChest(world, place, character.level, derive(character).find); if (place.rich) for (let i = 0; i < 3; i++) world.loot.push({ x: place.x + 40 - i * 34, y: place.y + 48, kind: 'item', item: rollItem(character.level + 3, Math.random, i ? 1 : 5) }); sound('coffre', place); say('Le coffre cède.'); } }
+  else if (place.kind === 'chest') { if (!place.opened) { progress('chest'); openChest(world, place, character.level, derive(character).find); if (place.rich) for (let i = 0; i < 3; i++) world.loot.push({ x: place.x + 40 - i * 34, y: place.y + 48, kind: 'item', item: rollItem(character.level + 3, Math.random, i ? 1 : 5) }); sound('coffre', place); say('Le coffre cède.'); } }
   else if (world.camp) travel = () => {
     play('passage');
-    const { x, y } = field.places.find(p => p.kind === 'breach') || field.places.find(p => p.kind === 'up') || { x: 0, y: 0 }; dropBreach();
+    const { x, y } = field.places.find(p => p.kind === 'breach') || field.places.find(p => p.kind === 'up') || field.start || { x: 0, y: 0 }; dropBreach();
     enter(field, x, y); say('La brèche se referme derrière vous.');
   };
   else travel = () => { play('passage'); enterCamp('Vous êtes au camp. La brèche vous attend.'); };
@@ -223,11 +240,13 @@ function showSpeed(ms) {
 }
 function testGo(place) {
   if (place === 'camp') { if (!world.camp) addBreach(player.x, player.y, 0); enterCamp('Retour au camp.'); return; }
-  const coast = ['greve', 'bouee', 'cale', 'maelys'].includes(place);
-  newExpedition(coast ? 'cote' : place === 'landes' ? 'landes' : 'fonderie');
+  const coast = ['greve', 'bouee', 'cale', 'maelys'].includes(place), isle = ['ile', 'phare', 'corvin'].includes(place);
+  newExpedition(isle ? 'ile' : coast ? 'cote' : place === 'landes' ? 'landes' : 'fonderie');
+  if (place === 'phare' || place === 'corvin') changeDepth(1);
+  if (place === 'corvin') { changeDepth(1); changeDepth(1); }
   if (place === 'orvain' || place === 'cale' || place === 'maelys') changeDepth(1);
   const beside = (o, gap) => { player.x = o.x + gap; player.y = o.y + gap; moveActor(world, player, 0, 0, 9); updateVision(world, player, true); };
-  if (place === 'orvain' || place === 'maelys') beside(world.boss, 105);
+  if (place === 'orvain' || place === 'maelys' || place === 'corvin') beside(world.boss, 105);
   if (place === 'bouee') { const buoy = world.places.find(p => p.kind === 'buoy'); world.enemies = world.enemies.filter(e => Math.hypot(e.x - buoy.x, e.y - buoy.y) > 330); beside(buoy, 45); }
 }
 const testApi = {
@@ -259,7 +278,8 @@ function renderTest(note = '') {
 }
 function openTest() { if (!world) return; stopStick(); keys = {}; renderTest(); show('testOverlay'); }
 function syncMode() {
-  for (const b of document.querySelectorAll('[data-easy]')) b.classList.toggle('on', (b.dataset.easy === '1') === !!character.easy);
+  const mode = character.hard ? '2' : character.easy ? '1' : '0', open = character.acts.length > 0 || isTesting();
+  for (const b of document.querySelectorAll('[data-easy]')) { b.classList.toggle('on', b.dataset.easy === mode); if (b.dataset.easy === '2') { b.disabled = !open; b.textContent = open ? 'Difficile' : 'Difficile (après l’acte I)'; } }
   $('testToggle').textContent = $('menuTest').textContent = isTesting() ? 'Quitter le mode test' : 'Mode test'; $('testToggle').classList.toggle('on', isTesting());
 }
 function switchCharacter() { // recharge le bon personnage, puis revient au camp
@@ -279,7 +299,7 @@ function renderRoster(note = '') {
   const el = (tag, text, cls = '') => { const n = document.createElement(tag); n.textContent = text; n.className = cls; return n; };
   for (const h of list) {
     const row = el('div', '', 'hero-row' + (h.active ? ' on' : '')), text = el('div', ''), label = CLASSES[h.class]?.label || CLASSES.barbare.label;
-    text.append(el('strong', h.name || label), el('div', `${h.name ? `${label} · ` : ''}Niveau ${h.level} · ${h.gold} or · ${h.quest} quête${h.quest > 1 ? 's' : ''} sur ${QUESTS.length}`, 'sub'));
+    text.append(el('strong', h.name || label), el('div', `${h.name ? `${label} · ` : ''}Niveau ${h.level} · ${h.gold} or · acte I : ${h.quest} quête${h.quest > 1 ? 's' : ''} sur ${CHAPTERS.length}${h.hard ? ' · Difficile' : ''}`, 'sub'));
     const play = el('button', 'Jouer', 'ui-btn'); play.onclick = () => { selectHero(h.id); playHero(); };
     row.append(text, play);
     if (list.length > 1) { // deux appuis pour supprimer
@@ -306,74 +326,89 @@ function renderRoster(note = '') {
 function ringBuoy(place) {
   sound('cloche', place, { rate: 0.8 });
   if (place.rung) { say('La bouée-cloche s’est tue.'); return; }
-  place.rung = true; place.name = 'Bouée-cloche, muette'; shown.delete('message'); world.event = { wave: 0, wait: 1.5, foes: [], x: place.x, y: place.y };
-  $('message').textContent = 'La mer répond ! Battez trois vagues de noyés pour gagner un coffre.'; toast = 4;
+  if (world.event) { say('Finissez d’abord ce combat.'); return; }
+  place.rung = true; place.name = 'Bouée-cloche, muette'; adventure.ringBuoy(place, BUOY_WAVES); say('La mer répond ! Battez trois vagues de noyés pour gagner un coffre.');
 }
 const BUOY_WAVES = [['noye', 'noye', 'noye', 'harponneur'], ['crabe', 'crabe', 'pleureuse', 'harponneur'], ['noye', 'noye', 'crabe', 'pleureuse', 'harponneur', 'noye']];
-function updateEvent(dt) {
-  const e = world.event;
-  if (!e) return;
-  const left = e.foes.filter(f => f.alive).length;
-  if (left) { if (!(toast > 0)) put('message', `Appel de la bouée : vague ${e.wave} sur ${BUOY_WAVES.length}, encore ${left} ennemi${left > 1 ? 's' : ''}`, v => { $('message').textContent = v; }); return; }
-  if ((e.wait -= dt) > 0) return;
-  if (e.wave >= BUOY_WAVES.length) {
-    world.event = null; world.places.push({ kind: 'chest', name: 'Coffre rendu par la mer', x: e.x + 50, y: e.y + 50, radius: 14, rich: true });
-    progress('buoy'); play('rare'); say('La mer se retire et laisse un coffre près de la bouée. Ouvrez-le !'); toast = 5; return;
-  }
-  const types = BUOY_WAVES[e.wave++]; e.wait = 1.2; play('vague'); say(`Vague ${e.wave} sur ${BUOY_WAVES.length}`);
-  e.foes = types.map((type, i) => {
-    const a = i / types.length * Math.PI * 2 + e.wave, f = makeEnemy(type, e.x + Math.cos(a) * 230, e.y + Math.sin(a) * 230, character.level + 2, Math.random, e.wave === 3 && i === 0);
-    f.awake = true; f.stun = 0.5; moveActor(world, f, 0, 0, f.radius); world.enemies.push(f); world.rings.push({ x: f.x, y: f.y, radius: 34, age: 0, life: 0.5 }); return f;
-  });
-}
 
 /* ---------- Quêtes et dialogues ---------- */
-const quest = () => QUESTS[character.quest.index];
 const show = id => $(id).classList.remove('hidden'), hide = id => $(id).classList.add('hidden');
 
 // Tout ce qui est accompli est retenu, même avant qu'un habitant ne le demande.
-const PAST = { boss: () => character.bossKills, keeper: () => character.keeperKills, page: () => character.pages, temper: () => [...character.inventory, ...Object.values(character.equipment)].some(i => i?.temper) ? 1 : 0 };
-const already = event => Math.max(character.deeds[event] || 0, PAST[event]?.() || 0);
-function progress(event, amount = 1) {
+const PAST = { boss: () => character.bossKills, keeper: () => character.keeperKills, snuffer: () => character.snufferKills, page: () => character.pages, trophy: () => character.trophies.filter(t => /^(Ragoûtant|Dame Fêlure|Vieux-Ressac)/.test(t)).length,
+  temper: () => [...character.inventory, ...Object.values(character.equipment)].some(i => i?.temper) ? 1 : 0 };
+// Ce qu'il faut chercher sur place une fois la quête acceptée ne compte pas d'avance.
+const already = q => q.put || q.wants ? 0 : Math.max(character.deeds[q.event] || 0, PAST[q.event]?.() || 0);
+const firstName = who => PEOPLE[who].name.split(',')[0];
+function progress(event, amount = 1, what = null) {
   character.deeds[event] = (character.deeds[event] || 0) + amount;
-  const q = quest(), s = character.quest;
-  if (!q || s.state !== 'active' || q.event !== event) return;
-  s.count = Math.min(q.need, s.count + amount);
-  if (s.count >= q.need) { s.state = 'ready'; play('quete'); say(`${q.title} : retournez voir ${PEOPLE[q.giver].name.split(',')[0]}.`); }
+  for (const { q } of running(character)) if (q.event === event) {
+    const s = advance(character, q, amount);
+    if (s.state === 'ready') { play('quete'); say(`${q.title} : retournez voir ${firstName(q.giver)}.`); }
+    else if (stateOf(character, q) !== character.quest || character.track) say(`${q.goal} : ${s.count} / ${q.need}`);
+  }
+  const k = character.contract;
+  if (k && k.count < k.need && k.event === event && (!k.type || k.type === what)) {
+    if (++k.count >= k.need) { play('quete'); say('Contrat rempli : passez voir Odrane.'); }
+  }
   persist(); updateQuest();
 }
-function questLine() {
-  const q = quest(), s = character.quest;
-  if (!q) return 'Journal';
-  const who = PEOPLE[q.giver].name.split(',')[0];
-  return s.state === 'offer' ? `Parlez à ${who}` : s.state === 'ready' ? `Retournez voir ${who}` : `${q.goal} : ${s.count} / ${q.need}`;
-}
-function updateQuest() { $('questText').textContent = questLine(); refreshCamp(); }
+const lineOf = ({ q, s }) => s.state === 'offer' ? `Parlez à ${firstName(q.giver)}` : s.state === 'ready' ? `Retournez voir ${firstName(q.giver)}` : q.need > 1 ? `${q.goal} : ${s.count} / ${q.need}` : q.goal;
+function questLine() { const t = tracked(character); return t ? lineOf(t) : 'Journal'; }
+function updateQuest() { $('questText').textContent = questLine(); refreshCamp(); if (world && !world.camp) adventure.aim(); }
 function refreshCamp() {
   if (!camp) return;
-  const q = quest(), s = character.quest;
-  const mood = moodOf(character); camp.cold = mood === 'froid';
+  const mood = moodOf(character); camp.cold = mood === 'froid'; camp.beacon = character.acts.includes(1);
   for (const p of camp.places) if (SEATS[p.who]) [p.x, p.y] = SEATS[p.who][mood] || SEATS[p.who][''];
-  for (const p of camp.places) if (p.kind === 'npc') p.mark = p.who === 'ilse' && owesTalk(character) ? 'ready' : q && q.giver === p.who && s.state !== 'active' ? s.state : null;
+  for (const p of camp.places) if (p.kind === 'npc') p.mark = p.who === 'ilse' && owesTalk(character) ? 'ready' : markOf(character, p.who);
+  const contract = character.contract, trader = camp.places.find(p => p.kind === 'merchant'); trader.mark = markOf(character, 'odrane') || (handable() || (contract && contract.count >= contract.need) ? 'ready' : null);
+  const lost = running(character).some(e => e.q.id === 'grisou'), pet = camp.places.find(p => p.kind === 'pet'); // Grisou est parti se promener
+  if (lost && pet) camp.places.splice(camp.places.indexOf(pet), 1); else if (!lost && !pet) camp.places.push({ kind: 'pet', name: 'Grisou', x: -66, y: -14, radius: 12 });
   if (character.crucible && !camp.places.some(p => p.kind === 'crucible')) camp.places.push({ ...CRUCIBLE });
 }
 
+// Objet du sac qui répond à une commande d'Odrane.
+const WORTH = { magique: 1, rare: 2, unique: 3, essentiel: 4 };
+const bagMatch = (type, least) => character.inventory.map((item, i) => [item, i]).filter(([item]) => item?.type === type && (WORTH[item.quality] || 0) >= least && item.quality !== 'essentiel').sort((a, b) => WORTH[a[0].quality] - WORTH[b[0].quality])[0]?.[1] ?? -1;
+const order = () => running(character).find(e => e.q.wants)?.q;
+let declined = false; // objet refusé pendant cette halte : Odrane n'insiste pas
+const handable = () => { const q = order(); return !declined && !!q && bagMatch(q.wants.type, 1) >= 0; };
+
 function talkTo(who) {
-  const q = quest(), s = character.quest;
-  if (who === 'ilse' && owesTalk(character)) return speak(who, lateScene(linesFor(character, QUESTS[5], 'done')), null, 'D’accord', 'coulee');
-  if (q && q.giver === who) {
-    if (s.state === 'offer') return speak(who, linesFor(character, q, 'offer'), () => {
-      s.state = 'active'; s.count = 0; play('quete'); say(`Nouvelle quête : ${q.title}.`);
-      s.count = Math.min(q.need, already(q.event));
-      if (s.count >= q.need) { s.state = 'ready'; persist(); updateQuest(); return speak(who, ['Attends… c’est déjà fait ? Alors tu mérites ce qui suit.', ...linesFor(character, q, 'done')], () => reward(q), 'Terminer', q.id); }
-      persist(); updateQuest();
-    }, 'Accepter');
-    if (s.state === 'ready') return speak(who, linesFor(character, q, 'done'), () => reward(q), 'Terminer', q.id);
-    return speak(who, linesFor(character, q, 'idle'));
+  if (who === 'ilse' && owesTalk(character)) return speak(who, lateScene(linesFor(character, questOf('coulee'), 'done')), null, 'D’accord', 'coulee');
+  const [ready] = forGiver(character, who, 'ready'), [offer] = forGiver(character, who, 'offer'), wait = forGiver(character, who, 'active');
+  const after = () => { if (who === 'odrane' && !paused()) openTrade('shop'); };
+  if (ready) return speak(who, linesFor(character, ready.q, 'done'), () => reward(ready.q), 'Terminer', ready.q.id);
+  if (who === 'odrane' && !offer && handable()) {
+    const q = order(), i = bagMatch(q.wants.type, 1), item = character.inventory[i];
+    return speak(who, [`Tu as ce qu’il me faut, on dirait. Tu me laisses « ${item.name} » ?`, { choice: [['Remettre l’objet', 'oui', [], `${item.name} quitte votre sac.`], ['Le garder', 'non', ['Comme tu veux. Je ne bouge pas.'], 'Vous pourrez en rapporter un autre.']] }],
+      () => { if (character.choices.commande !== 'oui') { declined = true; refreshCamp(); return after(); } character.inventory[i] = null; advance(character, q, 1); persist(); speak(who, linesFor(character, q, 'done'), () => reward(q), 'Terminer', q.id); }, 'Au revoir', 'commande');
   }
-  if (!q && who === 'ilse' && moodOf(character) === 'froid') return speak(who, makePeace(character), null, 'Au revoir', 'gardienne');
-  if (!q && who === 'ilse') return speak(who, [epilogue(character, TALK.epilogue)]);
-  const lines = chatter(character, who, TALK[who]); speak(who, [lines[Math.floor(Math.random() * lines.length)]]);
+  if (offer) return speak(who, linesFor(character, offer.q, 'offer'), () => {
+    const q = offer.q, s = accept(character, q, already(q)); play('quete'); say(`Nouvelle quête : ${q.title}.`); persist(); updateQuest();
+    if (s.state === 'ready') return speak(who, ['Attends… c’est déjà fait ? Alors tu mérites ce qui suit.', ...linesFor(character, q, 'done')], () => reward(q), 'Terminer', q.id);
+    if (forGiver(character, who, 'offer').length) say(`${q.title} : c’est noté. ${firstName(who)} a encore quelque chose à vous dire.`);
+  }, 'Accepter');
+  if (who === 'ilse' && !current(character) && moodOf(character) === 'froid') return speak(who, makePeace(character), null, 'Au revoir', 'gardienne');
+  if (wait.length && Math.random() < 0.7) return speak(who, linesFor(character, wait[Math.floor(Math.random() * wait.length)].q, 'idle'), after);
+  if (who === 'ilse' && !current(character)) return speak(who, [epilogue(character, TALK.epilogue)]);
+  const lines = chatter(character, who, TALK[who]); speak(who, [lines[Math.floor(Math.random() * lines.length)]], after);
+}
+
+/* ---------- Contrats d'Odrane ---------- */
+const contractsOpen = () => passed(character, 'bague');
+function talkContract() {
+  hide('tradeOverlay'); trade = null; const k = character.contract;
+  if (!k) { const next = drawContract(character); return speak('odrane', [next.text, `Paiement : ${next.gold} or, ${next.tears} larmes${next.prize ? ', et une belle pièce pour le troisième contrat' : ''}.`], () => { character.contract = next; persist(); play('quete'); say(`Contrat : ${next.goal}.`); ensureQuarry(); updateQuest(); }, 'Accepter'); }
+  const at = k.event === 'hand' ? bagMatch(k.type, 2) : -1, done = k.count >= k.need || at >= 0;
+  if (!done) return speak('odrane', [`${k.goal} : ${k.count} sur ${k.need}. Je ne suis pas pressée. Le client, si.`, { choice: [['Continuer', 'oui', [], 'Vous gardez ce contrat.'], ['Renoncer', 'non', ['Dommage. J’en trouverai un autre pour toi.'], 'Le contrat est abandonné, sans pénalité.']] }], () => { if (character.choices.contrat === 'non') { character.contract = null; persist(); updateQuest(); } }, 'Au revoir', 'contrat');
+  const pay = () => {
+    if (at >= 0) character.inventory[at] = null;
+    character.gold += k.gold; character.tears += k.tears; character.contracts++; character.contract = null;
+    const extra = k.prize ? give(rollItem(character.level + 2, Math.random, 1, 0, { type: ['weapon', 'armor', 'helm', 'boots', 'ring', 'amulet'][Math.floor(Math.random() * 6)], quality: 'rare' })) : null;
+    gainXp(Math.round(xpToNext(character.level) * 0.18)); play('vendre'); persist(); updateHud(); updateQuest(); say(`Contrat payé : ${k.gold} or, ${k.tears} larmes${extra ? `, ${extra}` : ''}.`);
+  };
+  speak('odrane', [at >= 0 ? `« ${character.inventory[at].name} ». Le client va pleurer de joie, ou d’autre chose. Je le prends.` : 'Propre et rapide. J’aime bien travailler avec toi. Tu ne poses pas de questions, et tu ne saignes pas sur mes tapis.'], pay, 'Être payé');
 }
 
 // topic : quête dont on garde la réponse, si le dialogue propose un choix.
@@ -393,6 +428,7 @@ function speak(who, lines, after = null, last = 'Au revoir', topic = null) {
         b.disabled = true; setTimeout(() => { b.disabled = false; }, 800); // évite un choix par accident en enchaînant les répliques
         b.onclick = () => {
           if (topic) character.choices[topic] = key;
+          const gift = CHOICE_BOONS[`${topic}:${key}`]; if (gift) character.boons[topic] = gift;
           persist(); updateHud(); refreshCamp(); play('quete');
           const vow = topic === 'coulee' && vowOf(character); if (vow) say(`${vow.name} : ${vow.text}.`);
           queue.unshift(...more); step();
@@ -409,6 +445,13 @@ function speak(who, lines, after = null, last = 'Au revoir', topic = null) {
   step(); show('talkOverlay');
 }
 
+// Ce que certaines réponses apportent pour toujours.
+const CHOICE_BOONS = {
+  'brune:repos': { name: 'Clochette de Brune', text: '+12 vie, +1 mana par seconde', stats: { hp: 12, manaRegen: 1 } },
+  'brune:veille': { name: 'Brune veille', text: '+10 défense, champions visibles sur la carte', stats: { defense: 10 } },
+  'lettre:vraie': { name: 'Franchise', text: 'prix d’Odrane réduits de 25 %', stats: {} },
+  'lettre:douce': { name: 'Montre de Jonas', text: '+12 % de trouvailles', stats: { find: 12 } }
+};
 function give(item) {
   const free = character.inventory.indexOf(null);
   if (free >= 0) character.inventory[free] = item;
@@ -424,9 +467,27 @@ function reward(q) {
   if (r.skill) { character.skillPoints += r.skill; got.push('1 point de compétence'); }
   if (r.item) got.push(give(rollItem(character.level + 1, Math.random, 0, 0, { type: r.item, quality: 'rare' })));
   if (r.unique) got.push(give(makeUnique(r.unique)));
+  if (r.pick) { const pool = uniquesFor().filter(u => u.min <= character.level + 2), fresh = pool.filter(u => !character.found.includes(u.name)), list = fresh.length ? fresh : pool; got.push(give(makeUnique(list[Math.floor(Math.random() * list.length)].name))); }
   if (r.crucible) { character.crucible = true; got.push('le Creuset'); }
-  character.quest = { index: character.quest.index + 1, state: 'offer', count: 0 };
-  play(r.unique ? 'unique' : 'niveau'); persist(); updateHud(); updateQuest(); say(`Reçu : ${got.join(', ')}.`);
+  if (r.contracts) got.push('les contrats d’Odrane');
+  if (r.boon) { character.boons[q.id] = r.boon; got.push(`${r.boon.name} (${r.boon.text})`); }
+  finish(character, q); gainXp(Math.round(xpToNext(character.level) * (CHAPTERS.some(k => k.steps.includes(q.id)) ? 0.35 : 0.25)));
+  play(r.unique ? 'unique' : 'niveau'); persist(); updateHud(); updateQuest(); say(`Reçu : ${got.join(', ')}.`); toast = 4;
+  const k = CHAPTERS.find(o => o.steps.at(-1) === q.id);
+  if (r.act) endAct(r.act); else if (k && current(character)) announce(`Quête accomplie : ${k.title}`, `Acte I, ${chaptersDone(character)} sur ${CHAPTERS.length}`);
+}
+// Grand titre qui passe à l'écran.
+function announce(title, sub) { const box = $('banner'); box.replaceChildren(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: sub })); box.classList.remove('show'); void box.offsetWidth; box.classList.add('show'); }
+function endAct(n) {
+  if (!character.acts.includes(n)) character.acts.push(n);
+  persist(); refreshCamp(); syncMode(); play('unique');
+  const sides = allSides(character), done = sides.filter(q => passed(character, q.id)).length;
+  $('actText').replaceChildren(...[
+    'La cloche sonne. Le phare répond. Et derrière la mer, un autre feu vient de s’allumer.',
+    `${heroName()}, niveau ${character.level}. Quêtes secondaires : ${done} sur ${sides.length}. Plaques de donneurs : ${character.names.length} sur ${NAMES.length}. Pages du registre : ${character.pages} sur ${PAGES.length}.`,
+    'Le mode Difficile est ouvert : ennemis plus forts, champions plus nombreux, butin plus riche. Vous pouvez aussi finir vos quêtes, chasser les légendes et remplir les contrats d’Odrane.'
+  ].map(t => Object.assign(document.createElement('p'), { textContent: t })));
+  show('actOverlay');
 }
 
 function readPage(place) {
@@ -436,18 +497,53 @@ function readPage(place) {
 function openJournal(page = null) {
   if (!world) return;
   stopStick(); keys = {};
-  const box = $('journal'), q = quest(); box.replaceChildren();
+  const box = $('journal'); box.replaceChildren();
   const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
   const entry = i => { add('strong', PAGES[i][0], 'item-rare'); add('p', PAGES[i][1]); if (glass.active()) add('p', `${isaureName(character)} : « ${REACTIONS[i]} »`, 'props'); };
-  if (page !== null) { add('div', `Registre d'Orvain, page ${page + 1} sur ${PAGES.length}`, 'sub'); entry(page); }
-  else {
-    if (q) { add('strong', q.title, 'item-rare'); add('p', questLine()); } else add('p', 'Le battant est au camp. Il reste à trouver du bronze et une hauteur. La suite viendra.');
-    add('div', `Quêtes accomplies : ${character.quest.index} / ${QUESTS.length}`, 'sub');
+  if (Array.isArray(page)) { add('div', page[0], 'sub'); add('strong', page[1][0], 'item-rare'); add('p', page[1][1]); }
+  else if (page !== null) { add('div', `Registre d'Orvain, page ${page + 1} sur ${PAGES.length}`, 'sub'); entry(page); }
+  else journalPages(add, entry);
+  show('journalOverlay'); box.parentElement.scrollTop = 0;
+}
+
+let journalTab = 0;
+function journalPages(add, entry) {
+  const tabs = add('div', '', 'tabs'), names = ['Quêtes', 'Secondaires', 'Découvertes'];
+  names.forEach((t, i) => { const b = document.createElement('button'); b.className = 'ui-btn' + (i === journalTab ? ' on' : ''); b.textContent = t; b.onclick = () => { journalTab = i; openJournal(); }; tabs.append(b); });
+  const follow = tracked(character)?.q.id;
+  const card = e => {
+    const box = add('div', '', 'quest-card'), text = document.createElement('div'), put = (tag, t, cls = '') => text.append(Object.assign(document.createElement(tag), { textContent: t, className: cls }));
+    put('strong', e.q.title, 'item-rare'); put('div', lineOf(e)); if (e.s.state === 'active' && e.q.idle) put('div', [linesFor(character, e.q, 'idle')].flat()[0], 'sub'); box.append(text);
+    if (e.s.state !== 'offer') { const b = document.createElement('button'); b.className = 'ui-btn' + (follow === e.q.id ? ' on' : ''); b.textContent = follow === e.q.id ? 'Suivie' : 'Suivre'; b.onclick = () => { character.track = e.q.id; persist(); updateQuest(); openJournal(); }; box.append(b); }
+  };
+  const list = known(character);
+  if (journalTab === 0) {
+    const now = chapterOf(character), done = chaptersDone(character);
+    add('div', `Acte I : ${done} quête${done > 1 ? 's' : ''} sur ${CHAPTERS.length}`, 'section-label');
+    const main = list.find(e => e.main); if (main) card(main); // ce qu'il faut faire maintenant, tout en haut
+    CHAPTERS.forEach((k, i) => {
+      const all = k.steps.every(id => passed(character, id)), here = i === now && current(character);
+      add('div', `${all ? '✓' : here ? '▸' : '·'} ${all || i <= now ? k.title : '…'}`, all ? 'chapter done' : here ? 'chapter now' : 'chapter');
+      if (here) { for (const id of k.steps) if (passed(character, id)) add('div', `✓ ${questOf(id).title}`, 'sub step'); const left = k.steps.length - k.steps.indexOf(current(character).id) - 1; if (left) add('div', `Encore ${left} étape${left > 1 ? 's' : ''} ensuite`, 'sub step'); }
+    });
+    if (!current(character)) add('p', 'La cloche sonne, le phare tourne, et un autre feu répond derrière la mer. La suite viendra.');
+    if (character.contract) { const k = character.contract; add('div', 'Contrat d’Odrane', 'section-label'); add('p', `${k.goal} : ${k.count} / ${k.need}. Paiement : ${k.gold} or, ${k.tears} larmes.`); }
+  } else if (journalTab === 1) {
+    const sides = list.filter(e => !e.main), all = allSides(character), done = all.filter(q => passed(character, q.id));
+    add('div', `Quêtes secondaires accomplies : ${done.length} / ${all.length}`, 'sub');
+    for (const e of [...sides.filter(e => e.s.state !== 'offer'), ...sides.filter(e => e.s.state === 'offer')]) card(e);
+    if (!sides.length) add('p', 'Rien pour l’instant. L’histoire en apportera d’autres.');
+    for (const q of done) add('div', `✓ ${q.title}`, 'sub step');
+  } else {
+    const boons = Object.values(character.boons); add('div', 'Bienfaits durables', 'section-label'); if (!boons.length) add('p', 'Certaines quêtes laissent une trace pour toujours.', 'sub'); for (const b of boons) add('div', `${b.name} : ${b.text}`, 'props');
+    const legends = Object.values(LEGENDS).flat(); add('div', `Tableau de chasse : ${character.trophies.length} / ${legends.length}`, 'section-label'); add('div', legends.map(l => character.trophies.includes(l.name) ? l.name.split(',')[0] : '???').join(' · '), 'props');
+    add('div', `Contrats remplis : ${character.contracts}`, 'sub');
+    add('div', `Plaques de donneurs : ${character.names.length} / ${NAMES.length}`, 'section-label'); for (const i of character.names) add('div', `${NAMES[i][0]}. ${NAMES[i][1]}`, 'props');
+    if (character.shards) { add('div', 'Souvenirs d’Aube', 'section-label'); for (const t of SHARDS.slice(0, character.shards)) add('div', t, 'props'); }
     add('div', `Registre d'Orvain : ${character.pages} / ${PAGES.length} pages`, 'section-label');
     for (let i = 0; i < character.pages; i++) entry(i);
     if (!character.pages) add('p', 'Aucune page retrouvée.', 'sub');
   }
-  show('journalOverlay'); box.parentElement.scrollTop = 0;
 }
 
 /* ---------- Le Creuset ---------- */
@@ -534,6 +630,7 @@ function growBag() {
 
 function renderTrade(note = '') {
   const shop = trade === 'shop', other = shop ? character.stock : character.stash;
+  $('contractBtn').classList.toggle('hidden', !shop || !contractsOpen()); $('contractBtn').onclick = talkContract; $('contractBtn').classList.toggle('on', !character.contract || character.contract.count >= character.contract.need);
   $('tradeTitle').textContent = shop ? 'Odrane, chineuse' : 'Coffre';
   $('tradeGold').textContent = `${character.gold.toLocaleString('fr-FR')} or`;
   $('otherTitle').textContent = shop ? 'À vendre' : 'Au coffre';
@@ -546,7 +643,7 @@ function renderTrade(note = '') {
   if (item) {
     describe(add, item);
     const mine = selected.where === 'bag', to = mine ? other : character.inventory;
-    const price = shop ? (mine ? sellPrice(item) : buyPrice(item)) : 0;
+    const price = shop ? (mine ? sellPrice(item) : Math.round(buyPrice(item) * (character.choices.lettre === 'vraie' ? LETTER_DISCOUNT : 1))) : 0;
     const label = !shop ? (mine ? 'Déposer' : 'Reprendre') : mine ? `Vendre ${price} or` : `Acheter ${price} or`;
     const full = !(shop && mine) && !to.includes(null), poor = shop && !mine && character.gold < price;
     const button = add('button', label, 'ui-btn on'); button.disabled = full || poor;
@@ -599,7 +696,7 @@ function updateHud() {
   const points = character.skillPoints + character.attributePoints;
   $('heroBadge').textContent = points; $('heroBadge').classList.toggle('hidden', !points);
   $('xpbar').style.width = character.xp / xpToNext(character.level) * 100 + '%';
-  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}${character.easy ? 'Facile · ' : ''}${heroName()} · Niveau ${character.level} · ${character.gold} pièces d'or`;
+  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}${character.easy ? 'Facile · ' : character.hard ? 'Difficile · ' : ''}${heroName()} · Niveau ${character.level} · ${character.gold} pièces d'or`;
 }
 
 function updateMana(d = derive(character)) {
@@ -788,7 +885,7 @@ let askEasy = false;
 function placeBest() {
   if (!character.easy && !isTesting()) {
     if (!askEasy) { askEasy = true; $('bestBuild').textContent = 'Passer en facile et répartir'; $('buildNote').textContent = 'Réservé au mode facile. Touchez encore pour changer de difficulté.'; return; }
-    character.easy = true; syncMode();
+    character.easy = true; character.hard = false; setHard(false); syncMode();
   }
   askEasy = false; $('bestBuild').textContent = 'Répartir au mieux';
   Object.assign(character, adviseBuild(character));
@@ -797,6 +894,7 @@ function placeBest() {
   updateSlots(); refreshHero(); play('objet');
   $('buildNote').textContent = 'Points répartis selon votre niveau et votre équipement.';
 }
+$('closeAct').onclick = () => hide('actOverlay');
 function resetBuild() {
   Object.assign(character, freshBuild(character.level));
   const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
@@ -868,8 +966,8 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = f
   if (shell && !raw && !(enemy.stun > 0)) { amount = Math.max(1, Math.round(amount * shell)); color = '#b8a89a'; }
   if (trait?.armor && !raw) amount = Math.max(1, Math.round(amount * trait.armor));
   if (enemy.boss) {
-    amount = Math.max(1, Math.round(amount * (1 + perks.bossDamage / 100) * (enemy.open > 0 ? FURNACE.open : FURNACE.closed)));
-    if (!(enemy.open > 0)) color = '#9a938a';
+    amount = Math.max(1, Math.round(amount * (1 + perks.bossDamage / 100) * (enemy.type === 'eteigneur' ? LIGHT[litCount()] : enemy.open > 0 ? FURNACE.open : FURNACE.closed)));
+    if (enemy.type === 'eteigneur' ? litCount() < 2 : !(enemy.open > 0)) color = '#9a938a';
   }
   sound(HIT_SOUND[enemy.type], enemy, { gain: color === '#ff9a4a' ? 0.25 : 1 });
   if (critical) sound('critique', enemy);
@@ -881,7 +979,7 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = f
   if (target === enemy) target = null;
   if (chosen === enemy) chosen = null;
   sound(DEATH_SOUND[enemy.type], enemy);
-  dropLoot(world, enemy, character.level, perks, !character.found.includes('Bandeau d’Orvain'));
+  dropLoot(world, enemy, character.level + (character.hard ? 2 : 0), character.hard ? { ...perks, find: perks.find + HARD.find } : perks, !character.found.includes('Bandeau d’Orvain'));
   if (perks.killHeal) player.hp = Math.min(perks.maxHp, player.hp + perks.killHeal);
   if (perks.fireDeath && enemy.burn > 0) {
     world.rings.push({ x: enemy.x, y: enemy.y, radius: 75, age: 0, life: 0.35 }); sound('braise', enemy);
@@ -891,9 +989,19 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = f
   if (trait?.blast) hazard(enemy.x, enemy.y, 85, 0.9, enemy.damage * 1.5);
   const tears = enemy.boss ? 4 : enemy.legend ? 4 : enemy.champion ? 1 : 0;
   if (tears) { character.tears += tears; floatText(enemy.x + 18, enemy.y - 18, `+${tears} larme${tears > 1 ? 's' : ''}`, '#ffb066'); }
-  if (!enemy.minion) { if (world.region === 'cote') progress('coast'); else if (!world.grid) progress('kill'); if (enemy.type === 'pleureuse') progress('weeper'); if (enemy.type === 'charognard') progress('sheep'); if (enemy.type === 'sonneuse') progress('ringer'); }
+  if (enemy.champion && !enemy.minion) progress('champion');
+  if (enemy.legend && !character.trophies.includes(enemy.name)) { character.trophies.push(enemy.name); if (/^(Ragoûtant|Dame Fêlure|Vieux-Ressac)/.test(enemy.name)) progress('trophy'); }
+  if (!enemy.minion) { progress('hunt', 1, enemy.type); if (world.region === 'cote') progress('coast'); else if (!world.grid && !world.region) progress('kill'); if (enemy.type === 'pleureuse') progress('weeper'); if (enemy.type === 'charognard') progress('sheep'); if (enemy.type === 'sonneuse') progress('ringer'); }
   if (enemy.champion) say(`${enemy.name} est tombé !`);
-  if (enemy.type === 'gardienne') {
+  if (FAMILIES[enemy.type].splits && !enemy.half) for (const s of [-1, 1]) { // la marée noire se divise
+    const half = makeEnemy(enemy.type, enemy.x + s * 16, enemy.y - s * 10, enemy.level, Math.random);
+    Object.assign(half, { half: true, minion: true, awake: true, stun: 0.5, scale: 0.62, radius: 9, hp: Math.round(half.hp * 0.32), damage: half.damage * 0.6, speed: half.speed * 1.5 }); half.maxHp = half.hp; world.enemies.push(half);
+  }
+  if (enemy.type === 'eteigneur') {
+    character.snufferKills++; progress('snuffer'); for (const e of world.enemies) if (e.minion && e.alive) e.alive = false;
+    for (const b of world.braziers || []) { b.lit = true; b.type = 'brasero'; } world.shots = []; world.hazards = []; world.night = 0; updateTheme(); addBreach(enemy.x, enemy.y, 1.5);
+    say('« C’est déjà le matin ? » Les quatre feux se rallument d’eux-mêmes.'); toast = 5;
+  } else if (enemy.type === 'gardienne') {
     character.keeperKills++; progress('keeper');
     for (const e of world.enemies) if (e.minion && e.alive) e.alive = false;
     world.shots = []; world.hazards = []; updateTheme(); addBreach(enemy.x, enemy.y, 1.5);
@@ -911,7 +1019,10 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = f
   persist(); updateHud();
 }
 
-function ignite(enemy, power) { enemy.burn = 3; enemy.burnDamage = Math.max(1, Math.round(derive(character).damage * power * (1 + derive(character).skill / 100))); }
+// Corvin : plus il y a de braseros allumés, plus il est fragile.
+const LIGHT = [0.06, 0.3, 0.65, 1.1, 1.6];
+const litCount = () => (world.braziers || []).filter(b => b.lit).length;
+function ignite(enemy, power) { if (FAMILIES[enemy.type].oily) power *= 2; enemy.burn = 3; enemy.burnDamage = Math.max(1, Math.round(derive(character).damage * power * (1 + derive(character).skill / 100))); }
 
 function startSwing(at) {
   player.swingTime = 0.34 / (1 + derive(character).haste / 200); player.swing = player.swingTime; if (!glass.active()) play(player.look.weapon === 2 ? 'elanLourd' : 'elan'); if (glass.active()) player.swing = player.swingTime *= 1.25;
@@ -942,6 +1053,13 @@ const glass = createGlass({
   get world() { return world; }, get player() { return player; }, get character() { return character; }, get focus() { return focus; },
   roll, damageEnemy, ignite, sound, play, say, swing: startSwing,
   leech(amount) { const d = derive(character); if (d.leech) player.hp = Math.min(d.maxHp, player.hp + amount * d.leech / 100); }
+});
+const adventure = createAdventure({
+  get world() { return world; }, get player() { return player; }, get character() { return character; },
+  play, sound, progress, speak, load, say: (text, time) => { say(text); if (time) toast = time; }, busy: () => toast > 0,
+  note: (key, text) => put(key, text, v => { $('message').textContent = v; }), letter: (head, page) => openJournal([head, page]),
+  refresh: () => { const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); updateHud(); }, damage: damageEnemy, hurt: hurtPlayer, breach: (x, y) => addBreach(x, y, 1.5),
+  heal: k => { const d = derive(character); player.hp = Math.min(d.maxHp, player.hp + d.maxHp * k); player.mana = d.maxMana; updateHud(); }
 });
 // Jauge de chagrin, qui se vide pendant la colère.
 function updateGrief() {
@@ -1158,23 +1276,23 @@ function updateEnemies(dt) {
     }
     if (e.stun > 0) { e.stun -= dt; e.flash = Math.max(0, e.flash - dt); continue; }
     e.flash = Math.max(0, e.flash - dt); e.cooldown -= dt;
-    prey = glass.prey(e);
+    prey = adventure.prey(e, glass.prey(e));
     const d = Math.hypot(prey.x - e.x, prey.y - e.y), sees = isVisible(world, e);
     if (!e.awake) {
       if (!(e.hp < e.maxHp || (sees && d < (world.grid ? 300 : 230)))) continue;
       e.awake = true;
       if (e.type === 'charognard') sound('belement', e, { rate: e.legend ? 0.6 : e.champion ? 0.75 : 1, gap: 250 });
       if (e.legend) { sound('rugissement', e, { rate: 1.25 }); say(`${e.name} !`); }
-      if (e.boss) { sound(e.type === 'gardienne' ? 'corne' : 'rugissement', e); updateTheme(); if (glass.active() && BOSS_WORDS[e.type]) { say(BOSS_WORDS[e.type].replace('Isaure', isaureName(character))); toast = 5; } }
-    } else if (!world.grid && d > 480) { e.awake = false; continue; }
+      if (e.boss) { sound(e.type === 'eteigneur' ? 'souffleNoir' : e.type === 'gardienne' ? 'corne' : 'rugissement', e); if (e.type === 'eteigneur') { say('Corvin souffle les braseros. Rallumez-les en passant tout près !'); toast = 5; } updateTheme(); if (glass.active() && BOSS_WORDS[e.type] && e.type !== 'eteigneur') { say(BOSS_WORDS[e.type].replace('Isaure', isaureName(character))); toast = 5; } }
+    } else if (!world.grid && d > 480 && !e.called) { e.awake = false; continue; }
     if ((e.voice -= dt) <= 0) { e.voice = 4 + Math.random() * 6; if (IDLE_SOUND[e.type]) sound(IDLE_SOUND[e.type], e, { rate: e.legend ? 0.62 : e.champion ? 0.8 : 1, gap: 400 }); }
     e.veiled = e.ai !== 'support' && alive.some(o => o.ai === 'support' && o.alive && o.awake && !(o.stun > 0) && Math.hypot(o.x - e.x, o.y - e.y) < FAMILIES.pleureuse.veil);
     e.animTime = Math.max(0, e.animTime - dt); e.open = Math.max(0, e.open - dt);
     if (e.strike > 0) { // coup de mêlée en cours : on peut encore l'esquiver
-      if ((e.strike -= dt) <= 0 && d < 30 + e.radius) { if (prey !== player) { prey.hp -= e.damage; prey.flash = 0.15; continue; } hurtPlayer(e.damage, e); if (FAMILIES[e.type].slow) player.slow = FAMILIES[e.type].slow; if (TRAITS[e.trait]?.drain) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * TRAITS[e.trait].drain); }
+      if ((e.strike -= dt) <= 0 && d < 30 + e.radius + (prey.still ? prey.radius : 0)) { if (prey !== player) { prey.hp -= e.damage * (prey.still ? 0.6 : 1); prey.flash = 0.15; if (prey.kind) sound(prey.still ? 'impactFonte' : 'impactLaine', e, { gap: 300 }); continue; } hurtPlayer(e.damage, e); if (FAMILIES[e.type].slow) player.slow = FAMILIES[e.type].slow; if (TRAITS[e.trait]?.drain) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * TRAITS[e.trait].drain); }
       continue;
     }
-    if (e.charge) { updateCharge(e, dt); continue; }
+    if (e.charge) { (e.ai === 'diver' ? updateDive : updateCharge)(e, dt); continue; }
     if (e.beam) { updateBeam(e, dt); continue; }
     if (e.opening > 0 && (e.opening -= dt) <= 0) { e.open = FURNACE.time; sound('fourOuvert', e); say('Le four d’Orvain est ouvert : frappez !'); }
     if (e.wind > 0) { e.wind -= dt; continue; } // immobile pendant une frappe annoncée
@@ -1232,7 +1350,60 @@ function updateBeam(e, dt) {
   if (b.left <= 0) { e.beam = null; e.cooldown = 1.4; }
 }
 
+// Cormoran : pique en ligne droite, puis se pose un instant, essoufflé.
+function updateDive(e, dt) {
+  const c = e.charge; if (c.warn > 0) { c.warn -= dt; return; }
+  moveActor(world, e, c.x * 430 * dt, c.y * 430 * dt, e.radius); c.left -= dt; e.step += dt * 8;
+  if (!c.hit && Math.hypot(prey.x - e.x, prey.y - e.y) < e.radius + 15) { c.hit = true; if (prey !== player) { prey.hp -= e.damage; prey.flash = 0.15; } else if (!player.dash) hurtPlayer(e.damage * 1.2, e); }
+  if (c.left <= 0) { e.charge = null; e.stun = 0.7; e.cooldown = FAMILIES[e.type].rate * (0.7 + Math.random() * 0.6); }
+}
+// L'Éteigneur souffle un brasero ; le héros les rallume en passant à côté.
+function tendBraziers(e, dt) {
+  for (const b of world.braziers) {
+    b.rest = Math.max(0, b.rest - dt);
+    if (!b.lit && !b.rest && Math.hypot(player.x - b.x, player.y - b.y) < 44) {
+      b.lit = true; b.type = 'brasero'; play('braise'); world.rings.push({ x: b.x, y: b.y, radius: 90, age: 0, life: 0.5 }); const n = litCount();
+      say(n >= 3 ? `${n} feux allumés : il brûle, frappez !` : `${n} feu${n > 1 ? 'x' : ''} sur 4 : encore de la lumière !`);
+      if (n === 4) { e.stun = 2.2; sound('mortEteigneur', e, { gain: 0.6, rate: 1.2 }); say('Quatre feux ! Corvin vacille : frappez !'); }
+    }
+  }
+}
+const snuff = b => { b.lit = false; b.type = 'brasero_froid'; b.rest = 3; sound('souffleNoir', b, { gain: 0.8 }); };
+
 const BRAINS = {
+  thrower(e, d, sees, dt) { // garde ses distances, et brûle le sol sous vos pieds
+    const f = FAMILIES[e.type];
+    if (d < 26 + e.radius && e.cooldown > 0.5 && !(e.nip > 0)) { e.nip = 1.3; e.strike = 0.24; animate(e, 0.45); }
+    e.nip = Math.max(0, (e.nip || 0) - dt);
+    if (!sees || d > f.range) stepEnemy(e, dt); else if (d < 100) stepEnemy(e, dt, true);
+    if (sees && d < f.range + 25 && e.cooldown <= 0) { e.cooldown = f.rate * (0.8 + Math.random() * 0.4); e.wind = 0.4; animate(e, 0.7); sound('lance', e); world.hazards.push({ x: prey.x, y: prey.y, radius: 42, age: 0, delay: 0.95, damage: e.damage * 0.85, oil: true, from: { x: e.x, y: e.y } }); }
+  },
+  diver(e, d, sees, dt) { // tourne autour de sa proie, puis pique
+    e.side ||= Math.random() < 0.5 ? -1 : 1; const a = Math.atan2(e.y - prey.y, e.x - prey.x) + e.side * 0.5, gx = prey.x + Math.cos(a) * 150, gy = prey.y + Math.sin(a) * 150, l = Math.hypot(gx - e.x, gy - e.y) || 1;
+    if (d > 330 || !sees) stepEnemy(e, dt); else { const v = e.speed * glass.pace(e); moveActor(world, e, (gx - e.x) / l * v * dt, (gy - e.y) / l * v * dt, e.radius); e.dir = { x: (gx - e.x) / l, y: (gy - e.y) / l }; e.step += v * dt * 0.07; }
+    if (sees && d < 260 && e.cooldown <= 0) { const g = angleTo(e), x = Math.cos(g), y = Math.sin(g), left = Math.min(0.75, (d + 90) / 430); e.charge = { x, y, left, warn: 0.55, hit: false }; animate(e, 1.1); sound('cri', e, { gap: 200 }); for (let i = 1; i <= 3; i++) world.hazards.push({ x: e.x + x * left * 143 * i, y: e.y + y * left * 143 * i, radius: 17, age: 0, delay: 0.55, damage: 0, mark: true }); }
+  },
+  snuffer(e, d, sees, dt) {
+    if (!world.begun) { world.begun = true; }
+    tendBraziers(e, dt); e.open = litCount() >= 3 ? 0.2 : 0;
+    if (e.stun > 0) return;
+    if (!e.enraged && e.hp < e.maxHp / 2) {
+      e.enraged = true; world.night = 7; e.cooldown = 2.2; for (const b of world.braziers) { snuff(b); b.rest = 2; } sound('souffleNoir', e, { rate: 0.7 }); say('Corvin souffle tout : la grande nuit tombe !'); toast = 4;
+      ['maree', 'cormoran', 'cormoran'].forEach((type, i) => { const a = i * 2.1, s = makeEnemy(type, e.x, e.y, e.level, Math.random); Object.assign(s, { minion: true, owner: e, awake: true, stun: 0.8 }); moveActor(world, s, Math.cos(a) * 58, Math.sin(a) * 58, s.radius); world.enemies.push(s); load(type); });
+      return;
+    }
+    if (e.snuffing) { e.snuffing = false; const b = e.mark; if (b?.lit) { snuff(b); if (Math.hypot(player.x - b.x, player.y - b.y) < 60 && !player.dash) hurtPlayer(e.damage * 0.8); } e.cooldown = 1; return; }
+    if (d > 62) stepEnemy(e, dt);
+    if (e.cooldown > 0 || !sees) return;
+    e.cooldown = FAMILIES[e.type].rate * (e.enraged ? 0.78 : 1);
+    const lit = world.braziers.filter(b => b.lit), a = angleTo(e), move = e.attackIndex++ % 4;
+    if (lit.length && (move === 1 || (move === 3 && lit.length > 1))) { // il vise un feu : on le voit venir
+      const b = lit.sort((p, q) => Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y))[0], g = Math.atan2(b.y - e.y, b.x - e.x);
+      e.mark = b; e.snuffing = true; e.wind = 1.25; animate(e, 1.35); e.dir = { x: Math.cos(g), y: Math.sin(g) }; sound('menace', e, { rate: 0.8 }); world.hazards.push({ x: b.x, y: b.y, radius: 56, age: 0, delay: 1.25, damage: 0, mark: true, cold: true });
+    } else if (move === 0) { sound('menace', e); e.wind = 0.8; animate(e, 1); hazard(player.x, player.y, 78, 0.8, e.damage * 1.35); if (e.enraged) hazard(e.x, e.y, 95, 1.15, e.damage * 1.2); }
+    else if (move === 2) { sound('souffleNoir', e, { rate: 1.3 }); e.wind = 0.6; animate(e, 0.8); for (let i = 0; i < 14; i++) if (i % 5) shoot(e, a + i / 14 * 6.283, 140 + (i % 2) * 45); }
+    else { sound('menace', e); e.wind = 0.9; animate(e, 1); for (const s of [-0.34, 0, 0.34]) for (let i = 1; i <= 4; i++) hazard(e.x + Math.cos(a + s) * i * 66, e.y + Math.sin(a + s) * i * 66, 34, 0.55 + i * 0.16, e.damage); }
+  },
   harpooner(e, d, sees, dt) {
     const f = FAMILIES[e.type];
     if (e.aiming) { // le harpon part après un temps de visée
@@ -1275,8 +1446,9 @@ const BRAINS = {
     } else { sound('corne', e); animate(e, 1); e.beam = { angle: a + 1.1, spin: (Math.random() < 0.5 ? -1 : 1) * (e.enraged ? 1.15 : 0.95), left: 3.6, warn: 1, tick: 0, width: 0.17, length: 330 }; }
   },
   melee(e, d, sees, dt) {
-    if (d > 17 + e.radius) stepEnemy(e, dt);
-    if (d < 24 + e.radius && e.cooldown <= 0) { e.cooldown = 1.2; e.strike = 0.24; animate(e, 0.45); }
+    const wide = prey.still ? prey.radius : 0;
+    if (d > 17 + e.radius + wide) stepEnemy(e, dt);
+    if (d < 24 + e.radius + wide && e.cooldown <= 0) { e.cooldown = 1.2; e.strike = 0.24; animate(e, 0.45); }
   },
   ranged(e, d, sees, dt) {
     const f = FAMILIES[e.type];
@@ -1319,6 +1491,7 @@ function updateDangers(dt) {
     s.x += s.dx * dt; s.y += s.dy * dt; s.left -= dt;
     if (!isFloor(world, s.x, s.y)) s.left = 0;
     else if (world.decoy && Math.hypot(s.x - world.decoy.x, s.y - world.decoy.y) < 15) { s.left = 0; world.decoy.hp -= s.damage; world.decoy.flash = 0.15; }
+    else if (world.ally && Math.hypot(s.x - world.ally.x, s.y - world.ally.y) < 6 + world.ally.radius) { s.left = 0; world.ally.hp -= s.damage * 0.7; world.ally.flash = 0.15; }
     else if (Math.hypot(s.x - player.x, s.y - player.y) < 15) {
       s.left = 0;
       if (!player.dash) {
@@ -1330,7 +1503,7 @@ function updateDangers(dt) {
   world.shots = world.shots.filter(s => s.left > 0);
   for (const h of world.hazards) {
     h.age += dt;
-    if (h.age >= h.delay && !h.done) { h.done = true; if (h.mark) continue; sound('fracas', h, { gain: h.radius / 90, rate: 1.25 - h.radius / 300 }); if (!player.dash && Math.hypot(h.x - player.x, h.y - player.y) < h.radius + 5) hurtPlayer(h.damage); if (world.decoy && Math.hypot(h.x - world.decoy.x, h.y - world.decoy.y) < h.radius + 5) world.decoy.hp -= h.damage; }
+    if (h.age >= h.delay && !h.done) { h.done = true; if (h.mark) continue; if (h.oil) { (world.pools ||= []).push({ x: h.x, y: h.y, r: h.radius * 0.85, left: 4, damage: h.damage * 0.35 }); sound('huile', h); } if (world.ally && Math.hypot(h.x - world.ally.x, h.y - world.ally.y) < h.radius + world.ally.radius) { world.ally.hp -= h.damage * 0.5; world.ally.flash = 0.15; } sound('fracas', h, { gain: h.radius / 90, rate: 1.25 - h.radius / 300 }); if (!player.dash && Math.hypot(h.x - player.x, h.y - player.y) < h.radius + 5) hurtPlayer(h.damage); if (world.decoy && Math.hypot(h.x - world.decoy.x, h.y - world.decoy.y) < h.radius + 5) world.decoy.hp -= h.damage; }
   }
   world.hazards = world.hazards.filter(h => h.age < h.delay + 0.2);
 }
@@ -1357,9 +1530,9 @@ function update(dt) {
   for (const e of world.effects) e.age += dt;
   world.effects = world.effects.filter(e => e.age < 0.9);
   for (const p of world.places) if (p.opening > 0) p.opening -= dt;
-  updateEvent(dt);
+  adventure.update(dt); if (world.night > 0) world.night -= dt;
   spawnTimer += dt;
-  if (!world.camp && !world.grid && spawnTimer > 7) { spawnTimer = 0; if (!world.event && world.enemies.length < (world.region === 'cote' ? 15 : 11)) spawnEnemy(world, character.level, player); }
+  if (!world.camp && !world.grid && spawnTimer > 7) { spawnTimer = 0; if (!world.event && world.enemies.length < (world.region ? 15 : 11)) spawnEnemy(world, character.level, player); }
   if (toast > 0 && (toast -= dt) <= 0) $('message').textContent = world.camp ? 'Touchez un habitant, le coffre ou la route.' : HINT;
   if (travel) { const go = travel; travel = null; go(); }
 }
@@ -1402,8 +1575,8 @@ canvas.addEventListener('pointerdown', e => {
     }
     span = max; return best;
   };
-  const TALL = { breach: 78, npc: 56, merchant: 56, buoy: 60, crucible: 36, down: 34, up: 34 };
-  const place = near(world.places.filter(o => !o.opened && isSeen(world, o)), 12, 46, o => o.art ? 84 : TALL[o.kind] || 20), placeGap = place ? span : Infinity;
+  const TALL = { stray: 28, brune: 56, breach: 78, npc: 56, merchant: 56, buoy: 60, crucible: 36, down: 34, up: 34 };
+  const place = near(world.places.filter(o => !o.opened && isSeen(world, o)), 12, 46, o => o.tall || (o.art ? 84 : TALL[o.kind] || 20)), placeGap = place ? span : Infinity;
   const enemy = near(world.enemies.filter(o => o.alive && isVisible(world, o)), 18, 38);
   if (enemy && !(PASSAGES.has(place?.kind) && placeGap < span)) { placeTarget = null; target = chosen = enemy; lootTarget = null; return; }
   const drop = !(PASSAGES.has(place?.kind) && placeGap < 14) && near(world.loot.filter(o => isSeen(world, o)), 6, 32);
@@ -1486,7 +1659,7 @@ $('testCopy').onclick = () => { copyRealCharacter(); hide('testOverlay'); switch
 $('testBtn').classList.toggle('hidden', !isTesting()); syncMode();
 // Depuis l'accueil : entre directement en mode test et ouvre le panneau, ou en sort.
 $('menuTest').onclick = () => { const on = !isTesting(); setTesting(on); switchCharacter(); if (on) { startGame(); openTest(); } };
-for (const b of document.querySelectorAll('[data-easy]')) b.onclick = () => { character.easy = b.dataset.easy === '1'; persist(); syncMode(); updateHud(); };
+for (const b of document.querySelectorAll('[data-easy]')) b.onclick = () => { character.easy = b.dataset.easy === '1'; character.hard = b.dataset.easy === '2'; setHard(character.hard); persist(); syncMode(); updateHud(); if (world && !world.camp) say('La difficulté changera pour les ennemis à venir.'); };
 $('bestBuild').onclick = placeBest;
 $('journalBtn').onclick = () => openJournal();
 for (const [button, overlay] of [['closeJournal', 'journalOverlay'], ['closeForge', 'forgeOverlay'], ['closeTravel', 'travelOverlay']]) $(button).onclick = () => hide(overlay);
@@ -1511,5 +1684,5 @@ const look = appearance(character), art = look.art;
 $('start').disabled = $('menuTest').disabled = $('menuHeroes').disabled = true; $('start').textContent = 'Chargement…';
 loadAll(['camp', 'landes', 'decor', 'dalles', 'taches', `${art.body}${look.armor}`, ...(look.weapon ? [`${art.weapon}${look.weapon}`] : []), ...(look.helm ? [`${art.helm}${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
   $('start').disabled = $('menuTest').disabled = $('menuHeroes').disabled = false; $('start').textContent = 'Rejoindre le camp';
-  loadAll(['souffleur', 'gangue', 'sonneuse', ...(coastOpen() ? COAST_SHEETS : [])]);
+  loadAll(['souffleur', 'gangue', 'sonneuse', ...(coastOpen() ? COAST_SHEETS : []), 'decor2']);
 });

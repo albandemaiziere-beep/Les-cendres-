@@ -1,6 +1,6 @@
 import { WORLD_RADIUS } from './data.js';
 import { rollItem, makeUnique } from './items.js';
-import { makeEnemy, makeLegend, followers, pickFamily, coastPack } from './monsters.js';
+import { makeEnemy, makeLegend, followers, pickFamily, coastPack, ISLE_PACKS } from './monsters.js';
 import { collideGrid, isFloor } from './grid.js';
 import { DUNGEON_NAME } from './dungeon.js';
 
@@ -59,12 +59,38 @@ export function createCoast(level = 1) {
   return world;
 }
 
+// L'Île du Phare noir : un camp de naufrageurs, des rochers, et la tour.
+export const ISLE_LEVEL = 3;
+export function createIsle(level = 1) {
+  seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  level += ISLE_LEVEL;
+  const radius = 690, world = { seed, name: 'Île du Phare noir', region: 'ile', ground: 'ecueil', shore: 'mer', radius, places: [], enemies: [], scenery: [], loot: [], effects: [], waves: [], rings: [], shots: [], hazards: [] };
+  const a = random() * 6.283, polar = (g, r) => ({ x: Math.cos(g) * r, y: Math.sin(g) * r });
+  world.start = polar(a + Math.PI, 560);
+  const tower = { kind: 'down', name: 'Le Phare noir', art: 'phare', tall: 170, sea: true, ...polar(a, 330), radius: 40 };
+  world.places.push(tower); world.objective = world.tower = tower;
+  world.scenery.push({ ...polar(a + Math.PI + 0.1, 612), type: 'barque', radius: 24, size: 1 });
+  // Trois campements autour d'un feu.
+  world.camps = [1.35, -1.35, 2.35].map(g => polar(a + g + random() * 0.3, 400));
+  for (const c of world.camps) {
+    world.scenery.push({ ...c, type: 'fire', radius: 17, size: 0.9 }, { x: c.x - 80, y: c.y - 30, type: 'tent', radius: 32, size: 0.85 }, { x: c.x + 25, y: c.y - 85, type: 'tonneaux', radius: 14, size: 1 }, { x: c.x - 40, y: c.y + 78, type: 'crates', radius: 17, size: 0.85 });
+    world.enemies.push(...coastPack(c.x + 60, c.y + 60, level, random, [['naufrageur', 'naufrageur', 'naufrageur'], ['naufrageur', 'naufrageur', 'harponneur']]));
+  }
+  const put = (type, count, r0, size) => { for (let i = 0; i < count; i++) world.scenery.push({ ...polar(random() * 6.283, 90 + Math.sqrt(random()) * (radius - 120)), type, radius: r0, size: size + random() * 0.3, loose: true }); };
+  put('menhir', 13, 17, 0.85); put('rochemer', 22, 15, 0.9); put('rock', 14, 13, 0.9); put('epave', 4, 27, 0.95); put('pieux', 9, 12, 0.9);
+  world.scenery = world.scenery.filter(s => !s.loose || [...world.places, ...world.camps, world.start].every(p => Math.hypot(s.x - p.x, s.y - p.y) > 120));
+  for (let i = 0; i < 8; i++) { const p = polar(i / 8 * 6.283 + random() * 0.5, 190 + random() * 400); if (Math.hypot(p.x - world.start.x, p.y - world.start.y) > 260) world.enemies.push(...coastPack(p.x, p.y, level, random, ISLE_PACKS)); }
+  if (random() < 0.5) addPack(world, makeLegend('ile', world.camps[2].x + 70, world.camps[2].y, level, random));
+  return world;
+}
+
 export function spawnEnemy(world, level, player) {
   // Toujours hors de vue du joueur et dans les limites de la zone.
   for (let i = 0; i < 12; i++) {
     const a = random() * Math.PI * 2, r = 420 + random() * 160;
     const x = player.x + Math.cos(a) * r, y = player.y + Math.sin(a) * r;
     if (Math.hypot(x, y) < world.radius - 40) {
+      if (world.region === 'ile') { world.enemies.push(...coastPack(x, y, level + ISLE_LEVEL, random, ISLE_PACKS)); return; }
       if (world.region === 'cote') { world.enemies.push(...coastPack(x, y, level + COAST_LEVEL, random)); return; }
       addPack(world, wildEnemy(x, y, level)); return; }
   }
