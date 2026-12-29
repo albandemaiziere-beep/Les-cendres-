@@ -41,30 +41,41 @@ let graphics = 'auto', quality = 1, slow = 0, frames = 0, frameSum = 0;
 try { graphics = localStorage.getItem(QUALITY_STORE) || 'auto'; } catch { /* réglage par défaut */ }
 quality = graphics === 'leger' ? 0 : 1;
 function setGraphics(mode) {
-  graphics = mode; quality = mode === 'leger' ? 0 : 1; slow = 0;
+  graphics = mode; quality = mode === 'leger' ? 0 : 1; slow = 0; sharp = true;
   try { localStorage.setItem(QUALITY_STORE, mode); } catch { /* réglage non conservé */ }
   resize(); for (const b of document.querySelectorAll('[data-image]')) b.classList.toggle('on', b.dataset.image === mode);
 }
+let sharp = true, planAt = null, planAge = 0;
 function watchSpeed(ms) {
   if (graphics !== 'auto' || !quality || ms > 250) return;
   frameSum += ms; if (++frames < 90) return;
-  slow = frameSum / frames > 27 ? slow + 1 : 0; frames = frameSum = 0;
+  const mean = frameSum / frames; slow = mean > 27 ? slow + 1 : 0; frames = frameSum = 0;
+  if (mean > 19 && sharp) { sharp = false; slow = 0; resize(); return; } // d'abord une image un peu moins fine, éclairage intact
   if (slow >= 2) { quality = 0; resize(); say('Graphismes allégés pour rester fluide. À changer dans les réglages.'); }
 }
 
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, quality ? 2 : 1.4);
+  const dpr = Math.min(devicePixelRatio || 1, quality ? (sharp ? 2 : 1.6) : 1.4);
+  planAt = null;
   W = innerWidth; H = innerHeight;
   canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 addEventListener('resize', resize); resize();
 // Position de la carte du donjon, sous le panneau du héros.
-function mapSpot() { const r = document.querySelector('.top .panel').getBoundingClientRect(); return { x: r.left, y: r.bottom + (H > W ? 58 : 10) }; }
+// Mesurée une fois par seconde : lire la page à chaque image oblige l'iPhone à refaire sa mise en page.
+function mapSpot() {
+  if (planAt && ++planAge < 60) return planAt;
+  const r = document.querySelector('.top .panel').getBoundingClientRect(); planAge = 0;
+  return planAt = { x: r.left, y: r.bottom + (H > W ? 58 : 10) };
+}
+// N'écrit dans la page que si la valeur a changé.
+const shown = new Map();
+function put(key, value, write) { if (shown.get(key) !== value) { shown.set(key, value); write(value); } }
 
 const persist = () => saveCharacter(character);
 const paused = () => ['inventoryOverlay', 'heroOverlay', 'tradeOverlay', 'soundOverlay', 'talkOverlay', 'journalOverlay', 'forgeOverlay', 'travelOverlay', 'testOverlay'].some(id => !$(id).classList.contains('hidden'));
-function say(text) { $('message').textContent = text; toast = 2.7; }
+function say(text) { shown.delete('message'); $('message').textContent = text; toast = 2.7; }
 // Joue un son à l'endroit où il se produit, par rapport au héros.
 function sound(name, o = null, options = {}) {
   const at = o && player ? { x: (o.x - o.y - player.x + player.y) * 0.72, y: (o.x + o.y - player.x - player.y) * 0.36 } : null;
@@ -230,17 +241,19 @@ function switchCharacter() { // recharge le bon personnage, puis revient au camp
 function ringBuoy(place) {
   sound('cloche', place, { rate: 0.8 });
   if (place.rung) { say('La bouée-cloche s’est tue.'); return; }
-  place.rung = true; world.event = { wave: 0, wait: 1.5, foes: [], x: place.x, y: place.y };
-  say('La mer a entendu. Tenez bon !');
+  place.rung = true; place.name = 'Bouée-cloche, muette'; shown.delete('message'); world.event = { wave: 0, wait: 1.5, foes: [], x: place.x, y: place.y };
+  $('message').textContent = 'La mer répond ! Battez trois vagues de noyés pour gagner un coffre.'; toast = 4;
 }
 const BUOY_WAVES = [['noye', 'noye', 'noye', 'harponneur'], ['crabe', 'crabe', 'pleureuse', 'harponneur'], ['noye', 'noye', 'crabe', 'pleureuse', 'harponneur', 'noye']];
 function updateEvent(dt) {
   const e = world.event;
-  if (!e || e.foes.some(f => f.alive)) return;
+  if (!e) return;
+  const left = e.foes.filter(f => f.alive).length;
+  if (left) { if (!(toast > 0)) put('message', `Appel de la bouée : vague ${e.wave} sur ${BUOY_WAVES.length}, encore ${left} ennemi${left > 1 ? 's' : ''}`, v => { $('message').textContent = v; }); return; }
   if ((e.wait -= dt) > 0) return;
   if (e.wave >= BUOY_WAVES.length) {
     world.event = null; world.places.push({ kind: 'chest', name: 'Coffre rendu par la mer', x: e.x + 50, y: e.y + 50, radius: 14, rich: true });
-    play('rare'); say('La mer se retire. Elle a laissé quelque chose.'); progress('buoy'); return;
+    progress('buoy'); play('rare'); say('La mer se retire et laisse un coffre près de la bouée. Ouvrez-le !'); toast = 5; return;
   }
   const types = BUOY_WAVES[e.wave++]; e.wait = 1.2; play('vague'); say(`Vague ${e.wave} sur ${BUOY_WAVES.length}`);
   e.foes = types.map((type, i) => {
@@ -492,12 +505,12 @@ function updateHud() {
 
 function updateMana(d = derive(character)) {
   const mana = player ? player.mana : d.maxMana;
-  $('manabar').style.width = Math.min(100, mana / d.maxMana * 100) + '%';
-  $('manatext').textContent = `${Math.floor(mana)} / ${d.maxMana}`;
+  put('manabar', Math.round(Math.min(100, mana / d.maxMana * 100)) + '%', v => { $('manabar').style.width = v; });
+  put('manatext', `${Math.floor(mana)} / ${d.maxMana}`, v => { $('manatext').textContent = v; });
   character.slots.forEach((id, i) => {
     const button = $('skill' + i), s = id && SKILLS[id];
     button.classList.toggle('off', !s || (mana < s.cost && !(player?.free > 0)));
-    button.style.setProperty('--cd', s ? Math.max(0, cooldowns[id] || 0) / s.cooldown : 0);
+    put(`cd${i}`, s ? (Math.max(0, cooldowns[id] || 0) / s.cooldown).toFixed(2) : '0', v => button.style.setProperty('--cd', v));
   });
 }
 
@@ -850,7 +863,7 @@ function updateAim(dt) {
 function updateSkills(dt) {
   const d = derive(character);
   player.mana = Math.min(d.maxMana, player.mana + d.manaRegen * dt);
-  potionWait = Math.max(0, potionWait - dt); $('potion').style.setProperty('--cd', potionWait / POTION_DELAY);
+  potionWait = Math.max(0, potionWait - dt); put('potion', (potionWait / POTION_DELAY).toFixed(2), v => $('potion').style.setProperty('--cd', v));
   for (const id in cooldowns) cooldowns[id] = Math.max(0, cooldowns[id] - dt);
   player.free = Math.max(0, player.free - dt); player.wind = Math.max(0, player.wind - dt); player.slow = Math.max(0, player.slow - dt);
   if (player.echo > 0 && (player.echo -= dt) <= 0 && character.skills.cercle) castCircle(skillAt('cercle', character.skills.cercle), 0.6);

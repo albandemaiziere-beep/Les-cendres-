@@ -291,11 +291,20 @@ function drawShot(ctx, p) {
   ctx.fillStyle = '#ffc56b'; ctx.beginPath(); ctx.arc(p.x, p.y - 16, 5, 0, Math.PI * 2); ctx.fill();
 }
 
+const plan = { canvas: document.createElement('canvas'), world: null, count: 0 };
 function drawMap(ctx, world, player, at) {
   const n = world.size, s = 2.1, ox = at.x + n * s, oy = at.y;
   const dot = (x, y, color, size) => { ctx.fillStyle = color; ctx.fillRect(ox + (x - y) * s - size / 2, oy + (x + y) * s / 2 - size / 2, size, size); };
+  // Le plan est dessiné une fois, puis seulement quand le héros découvre de nouvelles cases.
+  if (plan.world !== world || plan.count !== world.seenCount) {
+    const c2 = plan.canvas, pw = Math.ceil(n * s * 2 + 6), ph = Math.ceil(n * s + 6);
+    if (plan.world !== world) { c2.width = pw * 2; c2.height = ph * 2; }
+    const x = c2.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, pw, ph); x.fillStyle = '#8d8274';
+    for (let c = 0; c < n * n; c++) if (world.seen[c] && world.grid[c]) { const i = c % n, j = Math.floor(c / n); x.fillRect(n * s + (i - j) * s - 1.3 + 3, (i + j) * s / 2 - 1.3 + 3, 2.6, 2.6); }
+    Object.assign(plan, { world, count: world.seenCount, w: pw, h: ph });
+  }
   ctx.globalAlpha = 0.8;
-  for (let c = 0; c < n * n; c++) if (world.seen[c] && world.grid[c]) dot(c % n, Math.floor(c / n), '#8d8274', 2.6);
+  ctx.drawImage(plan.canvas, ox - n * s - 3, oy - 3, plan.w, plan.h);
   for (const p of world.places) if (isSeen(world, p) && !p.opened) dot(p.x / CELL, p.y / CELL, p.kind === 'chest' ? '#e6c45f' : p.kind === 'page' ? '#e8dcc0' : '#ff8b36', 5);
   dot(player.x / CELL, player.y / CELL, '#ffffff', 5);
   ctx.globalAlpha = 1;

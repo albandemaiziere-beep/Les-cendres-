@@ -51,7 +51,7 @@ export function createCoast(level = 1) {
   put('epave', 8, 27, 1); put('etrave', 8, 19, 1); put('rochemer', 26, 15, 0.9); put('pieux', 18, 12, 0.9); put('tonneaux', 8, 14, 0.95);
   const a = random() * 6.283, b = a + 2 + random() * 2.2;
   const hold = { kind: 'down', name: 'Cale du Grand Retour', art: 'cale', x: Math.cos(a) * 600, y: Math.sin(a) * 600, radius: 30 };
-  const buoy = { kind: 'buoy', name: 'Bouée-cloche', x: Math.cos(b) * 470, y: Math.sin(b) * 470, radius: 17 };
+  const buoy = { kind: 'buoy', name: 'Bouée-cloche : sonnez pour défier la mer', x: Math.cos(b) * 470, y: Math.sin(b) * 470, radius: 17 };
   world.places.push(hold, buoy); world.objective = hold;
   world.scenery = world.scenery.filter(s => world.places.every(p => Math.hypot(s.x - p.x, s.y - p.y) > 125));
   for (let i = 0; i < 9; i++) { const g = i / 9 * 6.283 + random() * 0.4, r = 270 + random() * 430; world.enemies.push(...coastPack(Math.cos(g) * r, Math.sin(g) * r, level, random)); }

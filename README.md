@@ -1,4 +1,4 @@
-# Les Cendres — Version 1.2
+# Les Cendres — Version 1.3
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -41,6 +41,16 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 1.3
+
+- Donjons plus fluides : lumière de la torche sans découpage, plan gardé en mémoire, vision et chemins plus légers.
+- Qualité « Auto » : un palier intermédiaire (image un peu moins fine, éclairage complet) avant les graphismes légers.
+- Bouée-cloche : son principe est écrit à côté d'elle, et le compte des vagues et des ennemis reste affiché.
+
+## Principe des classes
+
+Chaque classe a ses compétences dominantes : on ne cherche pas à égaliser toutes les branches.
 
 ## Nouveautés 1.2
 
@@ -131,9 +141,67 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 
 ## Idées à garder pour la suite
 - Du bronze et une hauteur pour refondre la cloche : suite de l'histoire.
-- Essentiels des futures classes.
+- Essentiels des futures classes (voir « L'être parfait »).
 - Une identité propre par zone : palette, décor, sons, ennemis, densité.
 - Des groupes de monstres aux rôles complémentaires, qui obligent à choisir sa cible.
 - Des détours facultatifs qui valent la peine, et des haltes de voyage rapide entre les zones.
 - Autres procédés du Creuset, à découvrir dans le monde.
 - Lieux, personnages, monstres et quêtes restent des créations originales.
+
+## Vision : l'être parfait et la voie de l'élévation
+
+Rien de ceci n'est codé. Sauf « La transmission », « L'apprentissage » et « Les marques », décidés, ce sont des pistes à trancher. Les noms marqués * sont provisoires.
+
+L'être parfait réunirait cinq qualités. Chaque classe en incarne une, et la maîtrise mieux que toutes les autres.
+
+| Qualité | Classe | Façon de jouer |
+| --- | --- | --- |
+| Force | Barbare (existe) | Au contact, encaisse, fonce |
+| Magie | [Souffleuse de verre](docs/souffleuse.md)* | À distance, façonne feu et verre en fusion, fragile |
+| Sagesse | Lampiste* | Protège et punit par la lumière : zones, boucliers, soins |
+| Fourberie | Fossoyeur* | Pièges, malédictions, morts relevés à son service |
+| Beauté | Danseuse des cendres* | Grâce et charme : esquive, vitesse, ennemis retournés contre les leurs |
+
+Les archétypes sont classiques ; noms, histoires, compétences et dessins restent propres aux Cendres.
+
+### La voie de l'élévation
+
+- Invisible au départ. Elle n'apparaît qu'après avoir terminé le jeu en mode difficile (à créer).
+- Il faut avoir maîtrisé toutes les compétences de sa classe.
+- Le héros réunit alors une compétence de chaque autre classe, reçue par transmission, et devient une version ultime de lui-même. Il reste de sa classe : un Barbare élevé ne joue pas comme une Lampiste élevée.
+- Le prix doit faire hésiter, et décourager un héros trop peu avancé.
+
+### La transmission (décidé)
+
+- Il faut avoir terminé le jeu avec une classe pour qu'elle puisse transmettre.
+- Elle transmet une seule compétence, à une seule autre classe.
+- Ce n'est pas un don de maîtrise : l'élève reçoit un apprentissage et doit apprendre la compétence lui-même.
+
+Conséquence : avec cinq classes, un héros n'atteint l'élévation que si les quatre autres, terminées, l'ont toutes choisi comme élève.
+
+### L'apprentissage (décidé)
+
+1. La leçon : le héros qui a terminé le jeu apparaît au camp du Dernier Feu et enseigne son geste. Les héros accomplis peuplent peu à peu le camp.
+2. La pratique : la compétence arrive faible et progresse en s'en servant au combat, pas avec des points.
+3. L'épreuve : le dernier rang se gagne dans un défi propre à la qualité du maître.
+4. L'appropriation : l'élève ne reproduit jamais exactement la compétence du maître, il en crée sa propre version. Tant qu'il n'a pas acquis les compétences de toutes les autres classes, elle reste en dessous de celle du maître. Une fois toutes acquises, son innovation lui permet de dépasser en puissance la compétence maximale du maître.
+
+Lien avec le principe des classes : une classe garde sa domination pendant tout le jeu ; seul un héros élevé peut la dépasser, et avec un geste différent.
+
+### Les marques (décidé)
+
+Chaque classe a une marque qui transforme toute compétence reçue. Cela évite de créer 120 versions une par une.
+
+- Barbare, le poids : frappe plus lourd et ébranle.
+- Souffleuse, le verre : laisse des éclats brûlants.
+- Lampiste, la lumière : éclaire, révèle et protège.
+- Fossoyeur, la terre : revient une seconde fois, plus tard.
+- Danseuse, l'élan : s'enchaîne et se fait en mouvement.
+
+### À trancher
+
+- Qui choisit la compétence transmise, et le choix est-il définitif ?
+- Terminer une classe une seconde fois permet-il une seconde transmission ?
+- Quel prix : or et larmes, un Essentiel sacrifié, des niveaux perdus, une épreuve par qualité ?
+- Il n'y a que trois boutons de compétence : en ajouter un, ou obliger à choisir ?
+- Combien de classes au total, et dans quel ordre ?
