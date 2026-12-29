@@ -150,7 +150,7 @@ Chaque classe a ses compétences dominantes : on ne cherche pas à égaliser tou
 
 ## Vision : l'être parfait et la voie de l'élévation
 
-Rien de ceci n'est codé. Sauf « La transmission », décidée, ce sont des pistes à trancher. Les noms marqués * sont provisoires.
+Rien de ceci n'est codé. Sauf « La transmission » et « L'apprentissage », décidés, ce sont des pistes à trancher. Les noms marqués * sont provisoires.
 
 L'être parfait réunirait cinq qualités. Chaque classe en incarne une, et la maîtrise mieux que toutes les autres.
 
@@ -179,9 +179,18 @@ Les archétypes sont classiques ; noms, histoires, compétences et dessins reste
 
 Conséquence : avec cinq classes, un héros n'atteint l'élévation que si les quatre autres, terminées, l'ont toutes choisi comme élève.
 
+### L'apprentissage (décidé)
+
+1. La leçon : le héros qui a terminé le jeu apparaît au camp du Dernier Feu et enseigne son geste. Les héros accomplis peuplent peu à peu le camp.
+2. La pratique : la compétence arrive faible et progresse en s'en servant au combat, pas avec des points.
+3. L'épreuve : le dernier rang se gagne dans un défi propre à la qualité du maître.
+4. L'appropriation : l'élève ne reproduit jamais exactement la compétence du maître, il en crée sa propre version. Tant qu'il n'a pas acquis les compétences de toutes les autres classes, elle reste en dessous de celle du maître. Une fois toutes acquises, son innovation lui permet de dépasser en puissance la compétence maximale du maître.
+
+Lien avec le principe des classes : une classe garde sa domination pendant tout le jeu ; seul un héros élevé peut la dépasser, et avec un geste différent.
+
 ### À trancher
 
-- Comment l'élève apprend-il : points de compétence, usage au combat, épreuve ? Peut-il égaler le maître ?
+- Volume de travail : si chacune des six compétences de cinq classes peut être transmise aux quatre autres, cela fait 120 versions à créer. Piste : une marque par classe élève (le verre, la lumière…) qui transforme toute compétence reçue.
 - Qui choisit la compétence transmise, et le choix est-il définitif ?
 - Terminer une classe une seconde fois permet-il une seconde transmission ?
 - Quel prix : or et larmes, un Essentiel sacrifié, des niveaux perdus, une épreuve par qualité ?
