@@ -17,18 +17,19 @@ static float hs(int x,int y,int z){unsigned h=x*374761393u+y*668265263u+z*214748
 static float ns(v p){int x=floorf(p.x),y=floorf(p.y),z=floorf(p.z);float a=p.x-x,b=p.y-y,c=p.z-z;a=a*a*(3-2*a);b=b*b*(3-2*b);c=c*c*(3-2*c);
 #define H(i,j,k) hs(x+i,y+j,z+k)
  return (1-c)*((1-b)*((1-a)*H(0,0,0)+a*H(1,0,0))+b*((1-a)*H(0,1,0)+a*H(1,1,0)))+c*((1-b)*((1-a)*H(0,0,1)+a*H(1,0,1))+b*((1-a)*H(0,1,1)+a*H(1,1,1)));}
-static float cap(v p,v a,v b,float r,float s){v q=sb(p,a),e=sb(b,a);float h=cl(dt(q,e)/(dt(e,e)+1e-6f),0,1);return ln(sb(q,ml(e,h)))-(r+(s-r)*h);}
-static float sph(v p,v c,float r){return ln(sb(p,c))-r;}
-static float el(v p,v c,v r){v q=sb(p,c),a=V(q.x/r.x,q.y/r.y,q.z/r.z),b=V(a.x/r.x,a.y/r.y,a.z/r.z);float k=ln(a);return k<1e-4f?-mn(r.x,mn(r.y,r.z)):k*(k-1)/(ln(b)+1e-6f);}
-static float bx(v q,v h,float r){v d=V(fabsf(q.x)-h.x+r,fabsf(q.y)-h.y+r,fabsf(q.z)-h.z+r);return ln(V(mx(d.x,0),mx(d.y,0),mx(d.z,0)))+mn(mx(d.x,mx(d.y,d.z)),0)-r;}
-static float cone(v p,float z0,float z1,float r0,float r1){float h=cl((p.z-z0)/(z1-z0),0,1),r=r0+(r1-r0)*h,a=hypotf(p.x,p.y)-r,b=mx(z0-p.z,p.z-z1);return mx(a*.93f,b);}
+static __thread v LQ,SQ;
+static float cap(v p,v a,v b,float r,float s){v q=sb(p,a),e=sb(b,a);float h=cl(dt(q,e)/(dt(e,e)+1e-6f),0,1);{v w=sb(q,ml(e,h));LQ=V(w.x+a.z*0,w.y,h*ln(e)+w.z*.3f);}return ln(sb(q,ml(e,h)))-(r+(s-r)*h);}
+static float sph(v p,v c,float r){LQ=sb(p,c);return ln(sb(p,c))-r;}
+static float el(v p,v c,v r){LQ=sb(p,c);v q=sb(p,c),a=V(q.x/r.x,q.y/r.y,q.z/r.z),b=V(a.x/r.x,a.y/r.y,a.z/r.z);float k=ln(a);return k<1e-4f?-mn(r.x,mn(r.y,r.z)):k*(k-1)/(ln(b)+1e-6f);}
+static float bx(v q,v h,float r){LQ=q;v d=V(fabsf(q.x)-h.x+r,fabsf(q.y)-h.y+r,fabsf(q.z)-h.z+r);return ln(V(mx(d.x,0),mx(d.y,0),mx(d.z,0)))+mn(mx(d.x,mx(d.y,d.z)),0)-r;}
+static float cone(v p,float z0,float z1,float r0,float r1){LQ=p;float h=cl((p.z-z0)/(z1-z0),0,1),r=r0+(r1-r0)*h,a=hypotf(p.x,p.y)-r,b=mx(z0-p.z,p.z-z1);return mx(a*.93f,b);}
 static v rz(v p,float a){float c=cosf(a),s=sinf(a);return V(p.x*c-p.y*s,p.x*s+p.y*c,p.z);} static v ry(v p,float a){float c=cosf(a),s=sinf(a);return V(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);} static v rx(v p,float a){float c=cosf(a),s=sinf(a);return V(p.x,p.y*c-p.z*s,p.y*s+p.z*c);}
 static v ik(v a,v b,float l,float m,v hint){v d=sb(b,a);float L=mn(ln(d),(l+m)*.999f);d=nm(d);float x=(l*l-m*m+L*L)/(2*L+1e-5f),h=sqrtf(mx(l*l-x*x,0));v n=nm(sb(hint,ml(d,dt(hint,d))));return ad(a,ad(ml(d,x),ml(n,h)));}
 enum{SKIN,HAIR,LEATHER,FUR,STEEL,DARK,BONE,RUST,WOOL,HIDE,EMBER,HOT,EYE,ROCK,CLOTH,GOLD,WOOD,ROBE,HOOD,IRON,BARK,CANVAS,REDC,STONE,GREEN,LINEN,GREY,BLACK,WOOD2,BELL,COPPER,OBSID,GLASS,PALE,DROWN,WEED,NAVY,SHELL,SALT,LAMP};
 static float C[][5]={{.53,.33,.22,.15,0},{.42,.15,.06,.2,0},{.24,.14,.08,.2,0},{.36,.27,.19,.05,0},{.55,.56,.58,.9,0},{.17,.17,.2,.7,0},{.72,.66,.52,.25,0},{.4,.25,.16,.5,0},{.42,.4,.34,.03,0},{.2,.18,.15,.1,0},{1,.33,.06,0,1.1},{1,.62,.2,0,1.9},{1,.7,.25,0,2},{.36,.34,.31,.1,0},{.33,.12,.08,.05,0},{.75,.55,.22,.8,0},{.36,.23,.12,.1,0},{.21,.13,.18,.08,0},{.17,.1,.16,.06,0},{.25,.22,.22,.6,0},{.27,.23,.18,.05,0},{.45,.35,.23,.05,0},{.5,.15,.08,.05,0},{.27,.25,.28,.12,0},{.25,.31,.23,.05,0},{.7,.63,.5,.05,0},{.5,.48,.44,.1,0},{.03,.025,.03,.1,0},{.25,.15,.08,.1,0},{.66,.45,.14,.9,0},{.62,.3,.16,.8,0},{.07,.05,.09,1,0},{.25,.5,.55,1,.25},{.6,.58,.5,.3,0},{.27,.38,.36,.45,0},{.1,.19,.1,.4,0},{.09,.14,.21,.2,0},{.44,.2,.13,.5,0},{.62,.63,.6,.1,0},{.62,.9,.7,0,1.0}};
 static __thread float D;static __thread int M;
-static inline void U(float d,int m){if(d<D){D=d;M=m;}}
-static inline void S(float d,int m,float k){float h=mx(k-fabsf(D-d),0)/k;float o=mn(D,d)-h*h*k*.25f;if(d<D)M=m;D=o;}
+static inline void U(float d,int m){if(d<D){D=d;M=m;SQ=LQ;}}
+static inline void S(float d,int m,float k){float h=mx(k-fabsf(D-d),0)/k;float o=mn(D,d)-h*h*k*.25f;if(d<D){M=m;SQ=LQ;}D=o;}
 static inline void X(float d,int m){if(-d>D){D=-d;if(m>=0)M=m;}}
 static int E,A,layer; static float T; static int an; // an 0 repos 1 marche 2 attaque 3 mort
 static v hipL,hipR,kL,kR,fL,fR,pel,che,hed,sL,sR,eL,eR,hL,hR,wd,we,wn; static float fall,sink,sc=1;
@@ -280,6 +281,31 @@ static void icon(v p){v q=wl(p);v l=V((p.x+p.y)*.70711f,(p.x-p.y)*.70711f,p.z);
  case 36:coat(l,HOOD,PALE,PALE);break;case 37:plate(l,IRON,COPPER,1);U(sph(l,V(6.6f,0,3),3.6f),HOT);break;case 38:helm(l,4);break;case 39:helm(l,5);break;
  case 40:for(int s=-1;s<2;s+=2){v b=rz(sb(l,V(s*2.2f,s*5,-7)),.5f);boot(b,REDC,LEATHER,GOLD,12);U(cap(b,V(-5,0,8),V(-9,0,12),1.6f,.3f),EMBER);U(cap(b,V(-5,0,5),V(-10,0,7),1.5f,.3f),EMBER);}break;
  case 41:rngi(l,GOLD,EMBER,0);break;case 42:rngi(l,STEEL,REDC,1);break;case 43:amu(l,3);break;}}
+// ---- matieres : relief (h) et teinte
+static float fb(v p){return ns(p)*.55f+ns(ml(p,2.1f))*.3f+ns(ml(p,4.3f))*.15f;}
+static float rid(v p){float a=1-fabsf(2*ns(p)-1);return a*a;}
+enum{T_CLOTH,T_METAL,T_WOOD,T_STONE,T_HAIR,T_SKIN,T_BONE,T_NONE};
+static int kind(int m){switch(m){case ROBE:case HOOD:case CANVAS:case REDC:case GREEN:case LINEN:case PALE:case NAVY:case CLOTH:return T_CLOTH;case STEEL:case DARK:case IRON:case RUST:case GOLD:case BELL:case COPPER:return T_METAL;
+ case WOOD:case WOOD2:case BARK:return T_WOOD;case ROCK:case STONE:return T_STONE;case HAIR:case FUR:case WOOL:case WEED:case GREY:return T_HAIR;case SKIN:case DROWN:case LEATHER:case HIDE:return T_SKIN;case BONE:case SHELL:case SALT:return T_BONE;}return T_NONE;}
+static float relief(int m,v q){switch(kind(m)){
+ case T_CLOTH:return .55f*fb(V(q.x*.45f,q.y*.45f,q.z*.16f))+.09f*sinf(q.z*5.2f)*sinf((q.x+q.y)*5.2f)+.1f*ns(ml(q,1.9f));
+ case T_METAL:return .34f*ns(ml(q,.8f))+.16f*ns(ml(q,2.3f))-.22f*powf(rid(V(q.x*.5f,q.y*.5f,q.z*.5f)),6);
+ case T_WOOD:{float g=ns(V(q.x*.18f,q.y*.18f,q.z*.18f))*5;return .28f*sinf((q.x*.35f+q.y+q.z*.3f)*2.2f+g*2)+.45f*ns(V(q.x*.3f,q.y*1.9f,q.z*1.2f))-.5f*powf(rid(V(q.x*.14f,q.y*.8f,q.z*.5f)),8);}
+ case T_STONE:return .9f*fb(ml(q,.28f))+.32f*ns(ml(q,1.3f))-.75f*powf(rid(ml(q,.13f)),9);
+ case T_HAIR:return .75f*ns(V(q.x*1.5f,q.y*1.5f,q.z*.34f))+.3f*ns(V(q.x*3.4f,q.y*3.4f,q.z*.7f));
+ case T_SKIN:return .3f*fb(ml(q,.6f))+(m==LEATHER||m==HIDE?.3f*rid(ml(q,.75f)):.05f*ns(ml(q,2.4f)));
+ case T_BONE:return .32f*fb(ml(q,.7f))-.3f*powf(ns(ml(q,1.5f)),4)*2;}return 0;}
+static v teinte(int m,v q,float z,float ao){ // multiplicateur de couleur : usure, rouille, crasse
+ float f=fb(ml(q,.23f)),g=fb(ml(q,.8f)),k=.72f+.56f*f+.34f*(g-.5f);v c=V(k,k,k);float t;
+ switch(kind(m)){case T_METAL:t=cl((f*.6f+g*.4f-.5f)*7,0,1);if(m==STEEL||m==DARK||m==IRON){c=lp(c,V(k*1.75f,k*.98f,k*.6f),t*.62f);}else if(m==BELL||m==COPPER||m==GOLD)c=lp(c,V(k*.62f,k*.86f,k*.86f),t*.55f);break;
+ case T_WOOD:{float w=ns(V(q.x*.3f,q.y*1.9f,q.z*1.2f));c=ml(c,.72f+.5f*w);t=cl((f-.56f)*6,0,1);c=lp(c,V(k*.62f,k*.78f,k*.6f),t*.5f);break;}
+ case T_STONE:t=cl((f*.5f+g*.5f-.52f)*8,0,1);c=lp(c,V(k*.74f,k*.88f,k*.6f),t*.42f);c=ml(c,1-.45f*powf(rid(ml(q,.13f)),9));break;
+ case T_CLOTH:t=cl((f-.55f)*6,0,1);c=lp(c,V(k*.62f,k*.56f,k*.5f),t*.6f);break;
+ case T_HAIR:c=ml(c,.62f+.72f*ns(V(q.x*1.5f,q.y*1.5f,q.z*.34f)));break;
+ case T_SKIN:t=cl((g-.55f)*5,0,1);c=lp(c,V(k*.8f,k*.64f,k*.58f),t*.4f);break;
+ case T_BONE:t=cl((f-.45f)*4,0,1);c=lp(c,V(k*.78f,k*.62f,k*.42f),t*.65f);break;case T_NONE:return V(1,1,1);}
+ float d=ST?cl(1-z/7,0,1)*.4f:cl(1-z/13,0,1)*.45f;c=lp(c,V(c.x*.5f,c.y*.44f,c.z*.38f),E==10?0:d); // boue au ras du sol
+ float s=1-ao;return V(c.x*(1-.34f*s),c.y*(1-.42f*s),c.z*(1-.46f*s));}
 static float map(v p){D=1e3;M=0;
  if(E==10){icon(p);return D;}
  if(E==9){statics(p);return D;}
@@ -307,11 +333,11 @@ int main(int c,char**a){E=atoi(a[1]);A=atoi(a[2]);int cw=atoi(a[3]),chh=atoi(a[4
      v p=ad(p0,ml(vd,t));map(p);int m=M;float e=.12f;v n=V(0,0,0);v ks[4]={{1,-1,-1},{-1,-1,1},{-1,1,-1},{1,1,1}};for(int i=0;i<4;i++)n=ad(n,ml(ks[i],map(ad(p,ml(ks[i],e)))));n=nm(n);
      float sh=1,tt=1;for(int i=0;i<24;i++){float e2=map(ad(p,ad(ml(n,.4f),ml(l,tt))));if(e2<.03f){sh=0;break;}sh=mn(sh,7*e2/tt);tt+=mx(e2,.8f);if(tt>60)break;}
      float ao=0;for(int i=1;i<5;i++){float h=i*1.5f;ao+=(h-map(ad(p,ml(n,h))))/h*.32f;}ao=cl(1-ao,.12f,1);
-     float ro2=(m==WOOL||m==FUR||m==BARK||m==ROCK||m==STONE||m==CANVAS)?.6f:.32f;float no=ns(ml(p,.55f))*.6f+ns(ml(p,1.4f))*.4f;float va=1+ro2*(no-.5f)*1.7f;
-     if(m==WOOD||m==WOOD2||m==HAIR)va*=.8f+.4f*ns(V(p.x*1.6f,p.y*1.6f,p.z*.25f));
-     if(E==9&&WALL&&n.z>.8f)va*=.42f;float*C0=C[m];float nd=mx(dt(n,l),0)*sh,sky=.5f+.5f*n.z,rm=powf(1-mx(dt(n,vb),0),2.5f)*mx(dt(n,rim)+.35f,0);v hf=nm(ad(l,vb));float sp=powf(mx(dt(n,hf),0),m==STEEL||m==GOLD||m==BELL?28:14)*C0[3]*sh;
-     float kr=nd*2.05f*1.0f,kg=nd*1.86f,kb=nd*1.6f;float ar=(.24f+.20f*sky)*ao,ag=(.24f+.22f*sky)*ao,ab=(.28f+.29f*sky)*ao;float em=C0[4]*(m==EMBER||m==HOT?.65f+.7f*no:1);
-     R+=C0[0]*va*(kr+ar)+sp*1.1f+rm*.16f*ao+C0[0]*em;G+=C0[1]*va*(kg+ag)+sp+rm*.19f*ao+C0[1]*em;B+=C0[2]*va*(kb+ab)+sp*.9f+rm*.27f*ao+C0[2]*em;Al+=1;}
+     v qq=SQ;{map(p);qq=SQ;float h0=relief(m,qq),e3=.16f;v gr=V(relief(m,V(qq.x+e3,qq.y,qq.z))-h0,relief(m,V(qq.x,qq.y+e3,qq.z))-h0,relief(m,V(qq.x,qq.y,qq.z+e3))-h0);gr=ml(gr,(E==10?.7f:1.f)/e3*.62f);gr=sb(gr,ml(n,dt(gr,n)));n=nm(sb(n,gr));}
+     v tn=teinte(m,qq,p.z,ao);float no=ns(ml(qq,.55f))*.6f+ns(ml(qq,1.4f))*.4f,va=1;
+     if(E==9&&WALL&&n.z>.8f)va*=.42f;float*C0=C[m];float nd=mx(dt(n,l),0)*sh,sky=.5f+.5f*n.z,rm=powf(1-mx(dt(n,vb),0),2.5f)*mx(dt(n,rim)+.35f,0);v hf=nm(ad(l,vb));float sp=powf(mx(dt(n,hf),0),m==STEEL||m==GOLD||m==BELL?28:14)*C0[3]*sh*(.55f+.9f*no);
+     float kr=nd*2.5f,kg=nd*2.18f,kb=nd*1.78f;float ar=(.15f+.17f*sky)*ao,ag=(.16f+.2f*sky)*ao,ab=(.21f+.28f*sky)*ao;float em=C0[4]*(m==EMBER||m==HOT?.65f+.7f*no:1);
+     R+=C0[0]*va*tn.x*(kr+ar)+sp*1.1f+rm*.16f*ao+C0[0]*em;G+=C0[1]*va*tn.y*(kg+ag)+sp+rm*.19f*ao+C0[1]*em;B+=C0[2]*va*tn.z*(kb+ab)+sp*.9f+rm*.27f*ao+C0[2]*em;Al+=1;}
     if(Al<=0.004f)continue;unsigned char*z=o+4*((k*chh+y)*W+f*cw+x);float q[3]={R/Al,G/Al,B/Al};for(int i=0;i<3;i++){float e=q[i];e=e*(1+e*.1f)/(1+e*.66f)*1.12f;z[i]=255*powf(cl(e,0,1),.68f);}z[3]=255*cl(Al/4,0,1);}
   }}
  FILE*f=fopen(a[11],"wb");fwrite(o,4,W*Hh,f);fclose(f);return 0;}

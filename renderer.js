@@ -1,6 +1,7 @@
+import { drawLight, resetLamps, addLamp, beamReach } from './lumiere.js';
 import { TRAITS } from './monsters.js';
 import { baseOf } from './items.js';
-import { drawFigure, drawDecor, drawTile, drawIcon, direction } from './sprites.js';
+import { drawFigure, drawDecor, drawTile, drawIcon, drawStain, direction } from './sprites.js';
 import { CELL, isSeen, isVisible } from './grid.js';
 
 export function worldToScreen(x, y, w, h, cameraX = 0, cameraY = 0) {
@@ -97,11 +98,13 @@ function drawPlace(ctx, p, place, active) {
     top = -34; drawDecor(ctx, place.opened ? 'chestopen' : 'chest', 0, 0);
   } else if (place.kind === 'npc') {
     top = -58; drawDecor(ctx, place.who, 0, 0);
-    if (place.mark) { // une braise flotte au-dessus de qui a quelque chose à dire
+    if (place.mark) overlay.push(() => {
+      ctx.save(); ctx.translate(p.x, p.y);
       const y = -80 + Math.sin(performance.now() / 260) * 3, big = place.mark === 'ready' ? 1.3 : 1;
       shape(ctx, '#3a1408', [[0, y - 13 * big], [8 * big, y], [0, y + 13 * big], [-8 * big, y]]);
       shape(ctx, place.mark === 'ready' ? '#ffd36e' : '#ff8b36', [[0, y - 9 * big], [5 * big, y], [0, y + 9 * big], [-5 * big, y]]);
-    }
+      ctx.restore();
+    });
   } else if (place.kind === 'pet') {
     top = -34; drawFigure(ctx, 'charognard', 0, 0, 1, 'walk', 0, 0.7);
   } else if (place.kind === 'crucible') {
@@ -118,11 +121,13 @@ function drawPlace(ctx, p, place, active) {
     const slit = (w, h, c) => shape(ctx, c, [[0, -h], [w + Math.sin(t) * 2, -h * 0.62], [w * 0.6, -h * 0.3], [0, 4], [-w * 0.7, -h * 0.35], [-w + Math.sin(t * 1.3) * 2, -h * 0.66]]);
     slit(17, 70, '#c2461b'); slit(11, 60, '#ff9d3f'); slit(6, 46, '#2a0f08');
   }
-  ctx.font = '13px Georgia, serif'; ctx.textAlign = 'center';
-  const width = ctx.measureText(place.name).width + 12;
-  ctx.fillStyle = '#0c0a08d9'; ctx.fillRect(-width / 2, top - 14, width, 19);
-  ctx.fillStyle = '#ecd6a6'; ctx.fillText(place.name, 0, top);
   ctx.restore();
+  overlay.push(() => {
+    ctx.font = '13px Georgia, serif'; ctx.textAlign = 'center';
+    const width = ctx.measureText(place.name).width + 12;
+    ctx.fillStyle = '#0c0a08b8'; ctx.fillRect(p.x - width / 2, p.y + top - 14, width, 19);
+    ctx.fillStyle = '#ecd6a6'; ctx.fillText(place.name, p.x, p.y + top);
+  });
 }
 
 function drawHero(ctx, p, player) {
@@ -157,6 +162,8 @@ function mist() {
   return c;
 }
 
+// Noms et jauges, dessinés après la lumière pour rester lisibles.
+let overlay = [];
 let labels = [];
 function drawEnemy(ctx, p, enemy, targeted) {
   const scale = enemy.scale || 1, ring = enemy.boss ? 50 : 19 * scale;
@@ -188,6 +195,12 @@ function drawEnemy(ctx, p, enemy, targeted) {
     ctx.fillStyle = '#ffe08a';
     for (let i = 0; i < 3; i++) { const a = enemy.stun * 6 + i * 2.1; ctx.fillRect(Math.cos(a) * 11 - 1.5, 4 - top + Math.sin(a) * 4, 3, 3); }
   }
+  ctx.restore();
+  if (!enemy.boss) overlay.push(() => drawNameplate(ctx, p, enemy, targeted, top));
+}
+
+function drawNameplate(ctx, p, enemy, targeted, top) {
+  ctx.save(); ctx.translate(p.x, p.y);
   if (!enemy.boss && (targeted || enemy.champion)) {
     const trait = enemy.trait ? TRAITS[enemy.trait].text : '';
     ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#0c0a08';
@@ -224,17 +237,19 @@ function drawLoot(ctx, p, loot) {
     ctx.fillStyle = '#cdbf9f'; ctx.fillRect(-2, -13, 4, 5);
   } else {
     const color = QUALITY_COLORS[loot.item.quality];
-    if (loot.item.quality === 'rare' || loot.item.quality === 'unique') {
+    if (['rare', 'unique', 'essentiel'].includes(loot.item.quality)) {
       // Colonne de lumière : un bel objet se voit de loin.
-      const h = loot.item.quality === 'unique' ? 130 : 85, beam = ctx.createLinearGradient(0, 0, 0, -h);
+      const h = loot.item.quality === 'rare' ? 85 : 130, beam = ctx.createLinearGradient(0, 0, 0, -h);
       beam.addColorStop(0, color + 'aa'); beam.addColorStop(1, color + '00');
       ctx.fillStyle = beam; ctx.fillRect(-5, -h, 10, h);
     }
     drawIcon(ctx, baseOf(loot.item).icon, 0, -6, 30);
-    ctx.font = '12px Georgia, serif'; ctx.textAlign = 'center';
-    const width = ctx.measureText(loot.item.name).width + 10;
-    ctx.fillStyle = '#0c0a08d9'; ctx.fillRect(-width / 2, -40, width, 17);
-    ctx.fillStyle = color; ctx.fillText(loot.item.name, 0, -27);
+    overlay.push(() => {
+      ctx.font = '12px Georgia, serif'; ctx.textAlign = 'center';
+      const width = ctx.measureText(loot.item.name).width + 10;
+      ctx.fillStyle = '#0c0a08c4'; ctx.fillRect(p.x - width / 2, p.y - 40, width, 17);
+      ctx.fillStyle = color; ctx.fillText(loot.item.name, p.x, p.y - 27);
+    });
   }
   ctx.restore();
 }
@@ -260,6 +275,7 @@ function drawDungeon(ctx, w, h, world, player, project, actors) {
     }
     const hides = floor(i - 1, j) || floor(i, j - 1) || floor(i - 1, j - 1);
     const name = world.look === 'bois' ? `cloison${hides ? 2 + v % 2 : v === 0 ? 1 : 0}` : `wall${(hides ? 3 : 0) + (v === 0 && !hides ? 2 : v % 2)}`;
+    if (name === 'wall2') addLamp(p.x + 24, p.y - 20, false); else if (name === 'cloison1') addLamp(p.x + 26, p.y - 26, true);
     actors.push({ depth: (i + j) * CELL, draw: () => drawDecor(ctx, name, p.x, p.y, 1, !lit) });
   }
 }
@@ -321,7 +337,7 @@ function drawGroundFx(ctx, world, player, project) {
   const beam = world.boss?.alive && world.boss.beam;
   if (beam) for (const side of [0, Math.PI]) { // faisceau de la Gardienne
     const from = project(world.boss), arc = [];
-    for (const d of [-beam.width, -beam.width / 2, 0, beam.width / 2, beam.width]) { const q = project({ x: world.boss.x + Math.cos(beam.angle + side + d) * beam.length, y: world.boss.y + Math.sin(beam.angle + side + d) * beam.length }); arc.push([q.x, q.y]); }
+    for (const d of [-beam.width, -beam.width / 2, 0, beam.width / 2, beam.width]) { const reach = beamReach(world, world.boss, beam.angle + side + d, beam.length), q = project({ x: world.boss.x + Math.cos(beam.angle + side + d) * reach, y: world.boss.y + Math.sin(beam.angle + side + d) * reach }); arc.push([q.x, q.y]); }
     const g = ctx.createRadialGradient(from.x, from.y, 10, from.x, from.y, 330), heat = beam.warn > 0 ? 0.28 : 0.85;
     g.addColorStop(0, `rgba(255,246,205,${heat})`); g.addColorStop(1, 'rgba(255,215,130,0.06)'); shape(ctx, g, [[from.x, from.y], ...arc]);
   }
@@ -360,17 +376,21 @@ function drawEffects(ctx, effects, project) {
   ctx.globalAlpha = 1;
 }
 
-export function render(ctx, w, h, player, world, target, place, map) {
-  ctx.fillStyle = '#0d0d0b';
+export function render(ctx, w, h, player, world, target, place, map, quality = 1) {
+  ctx.fillStyle = '#060607';
   ctx.fillRect(0, 0, w, h);
 
   // La caméra suit le joueur.
   const project = o => worldToScreen(o.x, o.y, w, h, player.x, player.y);
   if (!world.grid) drawGround(ctx, w, h, player.x, player.y, world);
 
-  labels = [];
+  labels = []; overlay = []; resetLamps();
   const actors = [];
   if (world.grid) drawDungeon(ctx, w, h, world, player, project, actors);
+  if (quality) for (const q of world.stains || []) if (isSeen(world, q)) {
+    const p = project(q), r = q.size;
+    if (p.x > -r && p.x < w + r && p.y > -r && p.y < h + r) drawStain(ctx, q.k, p.x, p.y, r, q.flip);
+  }
   drawGroundFx(ctx, world, player, project);
 
   const add = (o, draw, under = 0) => {
@@ -380,6 +400,7 @@ export function render(ctx, w, h, player, world, target, place, map) {
   };
   for (const c of world.corpses) if (isVisible(world, c)) add(c, p => drawCorpse(ctx, p, c), 24);
   for (const s of world.scenery) if (isSeen(world, s)) add(s, p => drawScenery(ctx, p, s, !isVisible(world, s)));
+  for (const d of world.deco || []) if (isSeen(world, d)) add(d, p => drawDecor(ctx, d.type, p.x, p.y, d.size, !isVisible(world, d)), 6);
   for (const l of world.loot) if (!l.taken && isSeen(world, l)) add(l, p => drawLoot(ctx, p, l));
   for (const e of world.enemies) if (e.alive && isVisible(world, e)) add(e, p => drawEnemy(ctx, p, e, e === target));
   for (const o of world.places) if (isSeen(world, o)) add(o, p => drawPlace(ctx, p, o, o === place));
@@ -391,13 +412,7 @@ export function render(ctx, w, h, player, world, target, place, map) {
   actors.sort((a, b) => a.depth - b.depth);
   for (const actor of actors) actor.draw();
 
-  for (const s of world.scenery) if (s.type === 'fire') {
-    const p = project(s), glow = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, 230);
-    glow.addColorStop(0, 'rgba(255,150,60,0.30)'); glow.addColorStop(1, 'rgba(255,120,40,0)');
-    ctx.fillStyle = glow; ctx.fillRect(p.x - 230, p.y - 230, 460, 460);
-  }
-
-  if (world.shore) { // nappes de brume
+  if (world.shore && quality) { // nappes de brume
     const t = performance.now() / 1000;
     for (let i = 0; i < 7; i++) {
       const x = ((i * 317 + t * (9 + i * 2) - player.x * 0.5) % (w + 520) + w + 520) % (w + 520) - 260, y = ((i * 211 - player.y * 0.3) % (h + 260) + h + 260) % (h + 260) - 130;
@@ -405,12 +420,8 @@ export function render(ctx, w, h, player, world, target, place, map) {
     }
   }
 
-  // Halo de torche autour du héros.
-  const light = ctx.createRadialGradient(w / 2, h / 2, 90, w / 2, h / 2, Math.max(w, h) * 0.6);
-  light.addColorStop(0, 'rgba(255,170,80,0.07)');
-  light.addColorStop(0.35, 'rgba(10,8,6,0.12)');
-  light.addColorStop(1, world.camp ? 'rgba(12,7,3,0.55)' : world.grid ? 'rgba(3,3,5,0.93)' : 'rgba(5,4,3,0.82)');
-  ctx.fillStyle = light; ctx.fillRect(0, 0, w, h);
+  drawLight(ctx, w, h, world, player, project, quality);
+  for (const draw of overlay) draw();
 
   drawEffects(ctx, world.effects, project);
   if (world.grid) drawMap(ctx, world, player, map);

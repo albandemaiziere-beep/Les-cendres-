@@ -11,6 +11,7 @@ import { createDungeon } from './dungeon.js';
 import { isFloor, isVisible, isSeen, updateVision, pathDirection } from './grid.js';
 import { createWorld, createCoast, dropLoot, openChest, spawnEnemy, moveActor, separate, steer } from './world.js';
 import { createCamp, rollStock, buyPrice, sellPrice, POTION_PRICE, DEATH_GOLD_LOSS, BAG_STEP, BAG_PRICES, ARRIVAL, CAMP_BREACH, CRUCIBLE } from './camp.js';
+import { decorate } from './lumiere.js';
 import { worldToScreen, screenToWorldDirection, render } from './renderer.js';
 
 const $ = id => document.getElementById(id);
@@ -28,8 +29,25 @@ let potionWait = 0;
 let queued = null, chosenSkill = 'braise', cooldowns = {};
 const stick = { x: 0, y: 0, active: false };
 
+// Qualité graphique : « auto » passe en léger si l'appareil peine.
+const QUALITY_STORE = 'les-cendres-image-v1';
+let graphics = 'auto', quality = 1, slow = 0, frames = 0, frameSum = 0;
+try { graphics = localStorage.getItem(QUALITY_STORE) || 'auto'; } catch { /* réglage par défaut */ }
+quality = graphics === 'leger' ? 0 : 1;
+function setGraphics(mode) {
+  graphics = mode; quality = mode === 'leger' ? 0 : 1; slow = 0;
+  try { localStorage.setItem(QUALITY_STORE, mode); } catch { /* réglage non conservé */ }
+  resize(); for (const b of document.querySelectorAll('[data-image]')) b.classList.toggle('on', b.dataset.image === mode);
+}
+function watchSpeed(ms) {
+  if (graphics !== 'auto' || !quality || ms > 250) return;
+  frameSum += ms; if (++frames < 90) return;
+  slow = frameSum / frames > 27 ? slow + 1 : 0; frames = frameSum = 0;
+  if (slow >= 2) { quality = 0; resize(); say('Graphismes allégés pour rester fluide. Réglable avec le bouton du son.'); }
+}
+
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const dpr = Math.min(devicePixelRatio || 1, quality ? 2 : 1.4);
   W = innerWidth; H = innerHeight;
   canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -64,7 +82,7 @@ function startGame() {
 }
 
 function enter(next, x, y) {
-  world = next; world.corpses ||= [];
+  world = next; world.corpses ||= []; decorate(world);
   Object.assign(player, { x, y, dash: null, pull: null, slow: 0, echo: 0 }); world.fires = [];
   target = lootTarget = placeTarget = queued = null; attackTimer = spawnTimer = 0;
   world.waves = []; world.rings = []; world.shots = []; world.hazards = []; world.effects = [];
@@ -1070,10 +1088,11 @@ function update(dt) {
 }
 
 function loop(time) {
+  if (world) watchSpeed(time - last);
   const dt = Math.min(0.04, (time - last) / 1000 || 0.001); last = time;
   if (world) {
     if (!paused()) update(dt);
-    render(ctx, W, H, player, world, target, placeTarget, mapSpot());
+    render(ctx, W, H, player, world, target, placeTarget, mapSpot(), quality);
   }
   requestAnimationFrame(loop);
 }
@@ -1134,6 +1153,7 @@ for (const kind of ['effets', 'musique']) {
   slider.addEventListener('input', () => setVolume(kind, slider.value / 100));
   slider.addEventListener('change', () => { if (kind === 'effets') play('objet'); });
 }
+for (const b of document.querySelectorAll('[data-image]')) { b.classList.toggle('on', b.dataset.image === graphics); b.onclick = () => setGraphics(b.dataset.image); }
 document.addEventListener('click', e => { if (e.target.closest('button')) play('toucher'); });
 $('journalBtn').onclick = () => openJournal();
 for (const [button, overlay] of [['closeJournal', 'journalOverlay'], ['closeForge', 'forgeOverlay'], ['talkLater', 'talkOverlay'], ['closeTravel', 'travelOverlay']]) $(button).onclick = () => hide(overlay);
@@ -1156,7 +1176,7 @@ addEventListener('blur', () => { keys = {}; stopStick(); });
 updateSlots(); updateHud(); updateQuest(); requestAnimationFrame(loop);
 const look = appearance(character);
 $('start').disabled = true; $('start').textContent = 'Chargement…';
-loadAll(['camp', 'landes', 'decor', 'dalles', `heros${look.armor}`, ...(look.weapon ? [`arme${look.weapon}`] : []), ...(look.helm ? [`casque${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
+loadAll(['camp', 'landes', 'decor', 'dalles', 'taches', `heros${look.armor}`, ...(look.weapon ? [`arme${look.weapon}`] : []), ...(look.helm ? [`casque${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
   $('start').disabled = false; $('start').textContent = 'Rejoindre le camp';
   loadAll(['souffleur', 'gangue', 'sonneuse', ...(coastOpen() ? COAST_SHEETS : [])]);
 });

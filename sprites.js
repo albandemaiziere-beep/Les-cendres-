@@ -11,7 +11,7 @@ export const SHEETS = {
   pleureuse: monster(140, 160, 118), gardienne: monster(240, 230, 168, 1.4)
 };
 // Décor : x, y, largeur, hauteur, hauteur du point d'appui (densité 2).
-const DECOR = {"gate":[0,0,240,244,176],"wall0":[242,0,196,220,172],"wall1":[440,0,196,220,172],"wall2":[638,0,196,220,172],"cloison0":[0,246,196,220,172],"cloison1":[198,246,212,220,172],"cale":[412,246,240,192,132],"tent":[654,246,208,184,128],"pillar":[864,246,104,184,152],"epave":[0,468,224,184,128],"etrave":[226,468,184,176,128],"tree0":[412,468,144,168,140],"tree1":[558,468,144,168,140],"bouee":[704,468,120,152,116],"merchant":[826,468,120,144,116],"ilse":[0,654,120,144,116],"tibalt":[122,654,128,144,116],"wall3":[252,654,196,132,84],"wall4":[450,654,196,132,84],"wall5":[648,654,196,132,84],"cloison2":[0,800,196,132,84],"cloison3":[198,800,196,132,84],"pieux":[396,800,120,124,92],"rochemer":[518,800,128,120,84],"rock1":[648,800,112,116,88],"crates":[762,800,120,116,84],"crucible":[884,800,120,116,84],"chestopen":[0,934,104,112,76],"creuset":[106,934,128,112,80],"stake":[236,934,68,100,76],"rock0":[306,934,112,96,68],"chest":[420,934,104,92,64],"tonneaux":[526,934,104,92,64],"fire":[632,934,136,88,52],"registre":[770,934,96,88,64]};
+const DECOR = {"gate":[0,0,240,244,176],"wall0":[242,0,196,220,172],"wall1":[440,0,196,220,172],"wall2":[638,0,196,220,172],"cloison0":[0,246,196,220,172],"cloison1":[198,246,212,220,172],"cale":[412,246,240,192,132],"tent":[654,246,208,184,128],"pillar":[864,246,104,184,152],"epave":[0,468,224,184,128],"etrave":[226,468,184,176,128],"tree0":[412,468,144,168,140],"tree1":[558,468,144,168,140],"bouee":[704,468,120,152,116],"merchant":[826,468,120,144,116],"ilse":[0,654,120,144,116],"tibalt":[122,654,128,144,116],"wall3":[252,654,196,132,84],"wall4":[450,654,196,132,84],"wall5":[648,654,196,132,84],"cloison2":[0,800,196,132,84],"cloison3":[198,800,196,132,84],"pieux":[396,800,120,124,92],"rochemer":[518,800,128,120,84],"rock1":[648,800,112,116,88],"crates":[762,800,120,116,84],"crucible":[884,800,120,116,84],"chestopen":[0,934,104,112,76],"creuset":[106,934,128,112,80],"brasero":[236,934,84,112,88],"stake":[322,934,68,100,76],"rock0":[392,934,112,96,68],"chest":[506,934,104,92,64],"tonneaux":[612,934,104,92,64],"fire":[718,934,136,88,52],"registre":[856,934,96,88,64],"bougies":[954,934,60,64,48],"herbe0":[0,1048,68,60,44],"herbe1":[70,1048,68,60,44],"racines":[140,1048,104,60,34],"os":[246,1048,84,56,32],"gravats":[332,1048,84,56,36],"coquilles":[418,1048,76,48,28],"champignons":[496,1048,56,48,32]};
 
 const images = {};
 export function load(name) {
@@ -67,6 +67,14 @@ export function drawDecor(ctx, name, x, y, scale = 1, dim = false) {
   if (!image) return;
   const [sx, sy, w, h, ay] = DECOR[name], k = scale / 2;
   ctx.drawImage(image, sx, sy, w, h, x - w * k / 2, y - ay * k, w * k, h * k);
+}
+
+// Tache au sol (planche de 6 taches de 256 × 128).
+export function drawStain(ctx, k, x, y, r, flip) {
+  const image = get('taches');
+  if (!image) return;
+  if (!flip) { ctx.drawImage(image, k * 256, 0, 256, 128, x - r, y - r / 2, r * 2, r); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(image, k * 256, 0, 256, 128, -r, -r / 2, r * 2, r); ctx.restore();
 }
 
 export function drawTile(ctx, name, x, y, i, j, dim = false) {
