@@ -80,7 +80,7 @@ export function createIsle(level = 1) {
   put('menhir', 13, 17, 0.85); put('rochemer', 22, 15, 0.9); put('rock', 14, 13, 0.9); put('epave', 4, 27, 0.95); put('pieux', 9, 12, 0.9);
   world.scenery = world.scenery.filter(s => !s.loose || [...world.places, ...world.camps, world.start].every(p => Math.hypot(s.x - p.x, s.y - p.y) > 120));
   for (let i = 0; i < 8; i++) { const p = polar(i / 8 * 6.283 + random() * 0.5, 190 + random() * 400); if (Math.hypot(p.x - world.start.x, p.y - world.start.y) > 260) world.enemies.push(...coastPack(p.x, p.y, level, random, ISLE_PACKS)); }
-  if (random() < 0.5) addPack(world, makeLegend('ile', world.camps[2].x + 70, world.camps[2].y, level, random));
+  if (random() < 0.5) addPack(world, makeLegend('ile', world.camps[1].x + 70, world.camps[1].y, level, random));
   return world;
 }
 

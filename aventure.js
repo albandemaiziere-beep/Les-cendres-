@@ -86,7 +86,7 @@ export function createAdventure(g) {
   }
   function addSpot(world, quest, kind) {
     const spot = SPOTS[kind]; let at = openSpot(kind === 'tear' || kind === 'name' ? 200 : 260);
-    if (kind === 'captive' && world.camps) { const camp = world.camps[0]; at = { x: camp.x + 62, y: camp.y - 22 }; }
+    if (kind === 'captive' && world.camps) { const camp = world.camps[2]; at = { x: camp.x + 62, y: camp.y - 22 }; }
     if (kind === 'belfry' && world.tower) at = { x: world.tower.x * 0.62, y: world.tower.y * 0.62 };
     if (kind === 'lure') for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, r = world.radius - 75, p = { x: Math.cos(a) * r, y: Math.sin(a) * r }; if (clear(p.x, p.y, 60) && Math.hypot(p.x - g.player.x, p.y - g.player.y) > 240) { at = p; break; } }
     if (!at) return;
@@ -182,8 +182,12 @@ export function createAdventure(g) {
     const dx = g.player.x - a.x, dy = g.player.y - a.y, d = Math.hypot(dx, dy);
     if (d > 420 && !a.warned) { a.warned = true; g.say(`${a.name} ne vous suit plus. Revenez vers lui.`); } if (d < 200) a.warned = false;
     if (d > 58 && d < 520) {
-      const dir = steer(world, a, { x: dx / d, y: dy / d }, 9, { goal: g.player, dt }), v = d > 130 ? 158 : 118;
+      const dir = steer(world, a, { x: dx / d, y: dy / d }, 9, { goal: g.player, dt }), v = (d > 130 ? 158 : 118) * (a.pace || 1);
       moveActor(world, a, dir.x * v * dt, dir.y * v * dt, 9); a.dir = dir; a.step += v * dt * 0.075; a.moving = true;
+    }
+    if (a.half && Math.hypot(a.goal.x - a.x, a.goal.y - a.y) < a.half) { // à mi-chemin, on leur barre la route
+      a.half = 0; const k = Math.hypot(a.goal.x - a.x, a.goal.y - a.y); g.play('sifflet'); g.say('Des naufrageurs vous barrent la route ! Protégez Perrin.');
+      spawn(['naufrageur', 'naufrageur', 'cormoran', 'maree'], a.x + (a.goal.x - a.x) / k * 150, a.y + (a.goal.y - a.y) / k * 150, 60);
     }
     if (a.goal && Math.hypot(a.goal.x - a.x, a.goal.y - a.y) < (a.goal.radius || 0) + 60) { const done = a.arrived; world.ally = null; done?.(); }
   }
@@ -237,11 +241,11 @@ export function createAdventure(g) {
     },
     captive(p) {
       const free = () => {
-        p.opened = true; const max = 90 + c().level * 14;
+        p.opened = true; const max = 150 + c().level * 22;
         g.speak('perrin', c().class === 'souffleuse'
           ? ['Me touchez pas ! … Oh. Madame Isaure ?'.replace('Isaure', c().name || 'Isaure'), '— Bonsoir, Perrin. Tu as grandi.', 'Vous avez du verre sur la figure. Ils ont pris ma lampe, mais ils ont pas trouvé la clé. Je l’avais dans la chaussure.', '— On rentre. Marche derrière moi.']
           : ['Me touchez pas ! Je mords ! … T’es pas un naufrageur. T’as pas l’odeur.', 'C’est Ilse qui vous envoie ? Celle du feu ? On le voit, de là-haut, son feu. Je lui disais bonne nuit.', 'J’ai encore la clé du phare. Ils ont cherché partout, sauf dans ma chaussure. Vous marchez devant, hein ?'], () => {
-          befriend({ ...near(p), kind: 'perrin', name: 'Perrin', sprite: 'perrin', scale: 1, hp: max, maxHp: max, goal: w().tower,
+          befriend({ ...near(p), kind: 'perrin', name: 'Perrin', sprite: 'perrin', scale: 1, pace: 0.85, hp: max, maxHp: max, goal: w().tower, half: Math.hypot(w().tower.x - p.x, w().tower.y - p.y) * 0.55,
             arrived: () => { found(p, 'perrin'); g.play('rare'); g.speak('perrin', ['On y est ! Attendez… la clé… voilà. Ça grince, c’est normal, ça a toujours grincé.', 'Moi, je reste en bas, dans la cuisine. Il y a un monsieur, tout en haut. Il souffle les lampes. Il m’a pas fait de mal, mais il fait froid quand il passe.']); },
             lost: () => { p.opened = false; aim(); g.say('Perrin s’est enfui vers le camp des naufrageurs. Retournez le chercher.'); } });
           aim(); g.say('Perrin vous suit. Conduisez-le jusqu’au phare.');
