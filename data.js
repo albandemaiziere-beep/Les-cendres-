@@ -9,7 +9,7 @@ export const WORLD_RADIUS = 720;
 
 export function freshCharacter() {
   return {
-    level: 1, xp: 0, gold: 0, potions: 2, class: 'barbare', baseDamage: 18, baseHp: 100,
+    level: 1, xp: 0, gold: 0, potions: 2, class: 'barbare', easy: false, baseDamage: 18, baseHp: 100,
     inventory: Array(BAG_SIZE).fill(null),
     equipment: Object.fromEntries(SLOTS.map(slot => [slot, null])),
     stash: [], stock: null, bossKills: 0, found: [],

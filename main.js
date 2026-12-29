@@ -6,6 +6,7 @@ import { unlock, play, setTheme, setVolume, volume } from './audio.js';
 import { SKILLS, ATTRIBUTES, MAX_RANK, POINTS_PER_LEVEL, skillAt, lockReason, learn, freshBuild } from './skills.js';
 import { loadCharacter, saveCharacter, isTesting, setTesting, copyRealCharacter } from './persistence.js';
 import { cheats, sections } from './essai.js';
+import { adviseBuild } from './conseil.js';
 import { load, loadAll } from './sprites.js';
 import { FAMILIES, FURNACE, TRAITS, makeEnemy } from './monsters.js';
 import { createDungeon } from './dungeon.js';
@@ -20,6 +21,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const HINT = 'Touchez un ennemi pour l’attaquer.';
 const REACH = 42;
+const EASY_DAMAGE = 0.7; // mode facile : les ennemis frappent 30 % moins fort
 const STRIDE = 98; // distance parcourue en deux foulées
 const POTION_DELAY = 6;
 
@@ -47,7 +49,7 @@ function watchSpeed(ms) {
   if (graphics !== 'auto' || !quality || ms > 250) return;
   frameSum += ms; if (++frames < 90) return;
   slow = frameSum / frames > 27 ? slow + 1 : 0; frames = frameSum = 0;
-  if (slow >= 2) { quality = 0; resize(); say('Graphismes allégés pour rester fluide. Réglable avec le bouton du son.'); }
+  if (slow >= 2) { quality = 0; resize(); say('Graphismes allégés pour rester fluide. À changer dans les réglages.'); }
 }
 
 function resize() {
@@ -212,10 +214,14 @@ function renderTest(note = '') {
   }
 }
 function openTest() { if (!world) return; stopStick(); keys = {}; renderTest(); show('testOverlay'); }
+function syncMode() {
+  for (const b of document.querySelectorAll('[data-easy]')) b.classList.toggle('on', (b.dataset.easy === '1') === !!character.easy);
+  $('testToggle').textContent = $('menuTest').textContent = isTesting() ? 'Quitter le mode test' : 'Mode test'; $('testToggle').classList.toggle('on', isTesting());
+}
 function switchCharacter() { // recharge le bon personnage, puis revient au camp
   character = loadCharacter(); chosenSkill = 'braise'; selected = null;
   $('testBtn').classList.toggle('hidden', !isTesting()); $('speed').classList.add('hidden');
-  $('testToggle').textContent = isTesting() ? 'Quitter le mode test' : 'Activer le mode test'; $('testToggle').classList.toggle('on', isTesting());
+  syncMode();
   updateSlots(); if (world) startGame(); else updateHud();
   updateQuest();
 }
@@ -481,7 +487,7 @@ function updateHud() {
   const points = character.skillPoints + character.attributePoints;
   $('heroBadge').textContent = points; $('heroBadge').classList.toggle('hidden', !points);
   $('xpbar').style.width = character.xp / xpToNext(character.level) * 100 + '%';
-  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;
+  $('saveinfo').textContent = `${isTesting() ? 'Mode test · ' : ''}${character.easy ? 'Facile · ' : ''}Barbare · Niveau ${character.level} · ${character.gold} pièces d'or`;
 }
 
 function updateMana(d = derive(character)) {
@@ -622,8 +628,16 @@ function renderHero() {
   }, old === id));
 }
 function refreshHero() { persist(); updateHud(); renderHero(); }
-function openHero() { if (!world) return; renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
+function openHero() { if (!world) return; $('buildNote').textContent = ''; $('bestBuild').classList.toggle('hidden', !(character.easy || isTesting())); renderHero(); $('heroOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
 function closeHero() { $('heroOverlay').classList.add('hidden'); }
+// Mode facile (et mode test) : le jeu place tous les points au mieux pour la classe et l'équipement.
+function placeBest() {
+  Object.assign(character, adviseBuild(character));
+  const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
+  const first = Object.keys(character.skills)[0]; if (first) chosenSkill = first;
+  updateSlots(); refreshHero(); play('objet');
+  $('buildNote').textContent = 'Points répartis selon votre niveau et votre équipement.';
+}
 function resetBuild() {
   Object.assign(character, freshBuild(character.level));
   const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
@@ -869,6 +883,7 @@ function updateDash(dt) {
 
 function hurtPlayer(power, attacker = null) {
   if (travel || player.dying > 0 || (isTesting() && cheats.invincible)) return;
+  if (character.easy) power *= EASY_DAMAGE;
   const { defense, thorns, secondWind } = derive(character);
   const damage = Math.max(1, Math.round(power * (0.85 + Math.random() * 0.3) * 20 / (20 + defense)));
   player.hp -= damage; player.flash = 0.15; play(player.hp <= 0 ? 'mortHeros' : 'blesse', { gap: 160 });
@@ -1260,7 +1275,11 @@ $('closeTest').onclick = () => hide('testOverlay');
 $('testOverlay').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide('testOverlay'); });
 $('testToggle').onclick = () => { persist(); setTesting(!isTesting()); hide('soundOverlay'); switchCharacter(); if (world) say(isTesting() ? 'Mode test : ouvrez le bouton Test.' : 'Votre vraie partie est de retour.'); };
 $('testCopy').onclick = () => { copyRealCharacter(); hide('testOverlay'); switchCharacter(); say('Copie de votre Barbare remise à neuf.'); };
-$('testBtn').classList.toggle('hidden', !isTesting()); $('testToggle').textContent = isTesting() ? 'Quitter le mode test' : 'Activer le mode test'; $('testToggle').classList.toggle('on', isTesting());
+$('testBtn').classList.toggle('hidden', !isTesting()); syncMode();
+// Depuis l'accueil : entre directement en mode test et ouvre le panneau, ou en sort.
+$('menuTest').onclick = () => { const on = !isTesting(); setTesting(on); switchCharacter(); if (on) { startGame(); openTest(); } };
+for (const b of document.querySelectorAll('[data-easy]')) b.onclick = () => { character.easy = b.dataset.easy === '1'; persist(); syncMode(); updateHud(); };
+$('bestBuild').onclick = placeBest;
 $('journalBtn').onclick = () => openJournal();
 for (const [button, overlay] of [['closeJournal', 'journalOverlay'], ['closeForge', 'forgeOverlay'], ['talkLater', 'talkOverlay'], ['closeTravel', 'travelOverlay']]) $(button).onclick = () => hide(overlay);
 for (const id of ['journalOverlay', 'forgeOverlay', 'travelOverlay']) $(id).addEventListener('pointerdown', e => { if (e.target === e.currentTarget) hide(id); });
@@ -1281,8 +1300,8 @@ addEventListener('blur', () => { keys = {}; held = null; stopStick(); });
 
 updateSlots(); updateHud(); updateQuest(); requestAnimationFrame(loop);
 const look = appearance(character);
-$('start').disabled = true; $('start').textContent = 'Chargement…';
+$('start').disabled = $('menuTest').disabled = true; $('start').textContent = 'Chargement…';
 loadAll(['camp', 'landes', 'decor', 'dalles', 'taches', `heros${look.armor}`, ...(look.weapon ? [`arme${look.weapon}`] : []), ...(look.helm ? [`casque${look.helm}`] : []), 'icones', 'portraits', 'squelette', 'charognard']).then(() => {
-  $('start').disabled = false; $('start').textContent = 'Rejoindre le camp';
+  $('start').disabled = $('menuTest').disabled = false; $('start').textContent = 'Rejoindre le camp';
   loadAll(['souffleur', 'gangue', 'sonneuse', ...(coastOpen() ? COAST_SHEETS : [])]);
 });
