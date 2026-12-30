@@ -176,7 +176,7 @@ function newExpedition(dest = 'landes') {
   if (dest === 'cote' && isleOpen()) { const b = { x: Math.cos(0.6) * 720, y: Math.sin(0.6) * 720 }; field.places.push({ kind: 'boat', name: 'Barque vers l’île du Phare noir', art: 'barque', tall: 40, radius: 22, ...b }); }
   character.stock = rollStock(character.level); persist();
   const at = field.start || { x: 0, y: 0 };
-  enter(field, at.x, at.y); say(dest === 'ile' ? 'La barque racle les rochers. Au-dessus de vous, le phare ne brille pas.' : dest === 'cote' ? 'Le vent sent le sel. La flèche mène à la cale.' : 'Les landes ont changé. La flèche mène à la Fonderie.');
+  enter(field, at.x, at.y); say(dest === 'ile' ? adventure.towerOpen() ? 'La barque racle les rochers. Au-dessus de vous, le phare ne brille pas.' : 'Un enfant appelle à l’aide, du côté des naufrageurs. C’est peut-être lui qui a la clé du phare.' : dest === 'cote' ? 'Le vent sent le sel. La flèche mène à la cale.' : 'Les landes ont changé. La flèche mène à la Fonderie.');
   if (dest === 'fonderie') changeDepth(1);
 }
 
@@ -216,7 +216,7 @@ function interact(place) {
   else if (place.kind === 'gate') openTravel();
   else if (place.kind === 'buoy') ringBuoy(place)
   else if (place.kind === 'boat') { play('vague'); travel = () => newExpedition('ile'); }
-  else if (place.kind === 'down' && place.art === 'phare' && !adventure.towerOpen()) { sound('impactFonte', place, { rate: 0.7 }); say('La porte du phare est fermée à clé. Quelqu’un, sur l’île, doit avoir cette clé.'); }
+  else if (place.kind === 'down' && place.art === 'phare' && !adventure.towerOpen()) { sound('impactFonte', place, { rate: 0.7 }); adventure.seekKey(); say('Porte fermée à clé. Perrin, le mousse, a la clé : les naufrageurs le retiennent dans leur camp. Suivez la flèche, délivrez-le et ramenez-le ici.'); toast = 7; }
   else if (place.kind === 'down') travel = () => changeDepth(1);
   else if (place.kind === 'up') travel = () => changeDepth(-1);
   else if (place.kind === 'chest') { if (!place.opened) { progress('chest'); openChest(world, place, character.level, derive(character).find); if (place.rich) for (let i = 0; i < 3; i++) world.loot.push({ x: place.x + 40 - i * 34, y: place.y + 48, kind: 'item', item: rollItem(character.level + 3, Math.random, i ? 1 : 5) }); sound('coffre', place); say('Le coffre cède.'); } }
@@ -338,7 +338,7 @@ const show = id => $(id).classList.remove('hidden'), hide = id => $(id).classLis
 const PAST = { boss: () => character.bossKills, keeper: () => character.keeperKills, snuffer: () => character.snufferKills, page: () => character.pages, trophy: () => character.trophies.filter(t => /^(Ragoûtant|Dame Fêlure|Vieux-Ressac)/.test(t)).length,
   temper: () => [...character.inventory, ...Object.values(character.equipment)].some(i => i?.temper) ? 1 : 0 };
 // Ce qu'il faut chercher sur place une fois la quête acceptée ne compte pas d'avance.
-const already = q => q.put || q.wants ? 0 : Math.max(character.deeds[q.event] || 0, PAST[q.event]?.() || 0);
+const already = q => q.id === 'mousse' ? character.towerKey ? 1 : 0 : q.put || q.wants ? 0 : Math.max(character.deeds[q.event] || 0, PAST[q.event]?.() || 0);
 const firstName = who => PEOPLE[who].name.split(',')[0];
 function progress(event, amount = 1, what = null) {
   character.deeds[event] = (character.deeds[event] || 0) + amount;
