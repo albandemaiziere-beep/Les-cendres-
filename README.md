@@ -1,4 +1,4 @@
-# Les Cendres — Version 2.1
+# Les Cendres — Version 2.2
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -45,6 +45,9 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 2.2
+- La tournée de Corvin : deux carnets, dans les étages du phare, disent dans quel ordre il éteignait les feux. Les visiter à l'envers le met à genoux dix secondes, sans qu'il puisse rien éteindre. L'ordre est propre à chaque héros et change après chaque victoire. Sans l'ordre, le combat reste gagnable.
 
 ## Nouveautés 2.1
 - La clé du phare : Perrin est toujours sur l'île tant que la porte est fermée, la flèche le montre, et la porte dit où trouver la clé.

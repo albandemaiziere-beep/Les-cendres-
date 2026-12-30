@@ -1,6 +1,6 @@
 import { xpToNext, derive, appearance, setBoost, BAG_MAX } from './data.js';
 import { STAT_LABELS, TYPE_LABELS, SLOTS, CLASS_LABELS, uniquesFor, ownerOf, setLootClass, baseOf, rollItem, makeUnique } from './items.js';
-import { CHAPTERS, NAMES, PEOPLE, QUESTS, PAGES, SHARDS, TALK } from './story.js';
+import { CHAPTERS, FIRES, LOGBOOK, NAMES, PEOPLE, QUESTS, PAGES, SHARDS, TALK } from './story.js';
 import { accept, advance, allSides, chapterOf, chaptersDone, current, drawContract, finish, forGiver, known, markOf, passed, questOf, running, sidesOf, stateOf, tracked } from './quetes.js';
 import { createAdventure, zoneKey } from './aventure.js';
 import { MAX_TEMPER, TEMPER_COST, IMPRINT_COST, UNLOCK, meltValue, recastCost, temperGain, temper, recast, imprint, FUSION, fusionOdds, fuse } from './forge.js';
@@ -539,6 +539,7 @@ function journalPages(add, entry) {
     const legends = Object.values(LEGENDS).flat(); add('div', `Tableau de chasse : ${character.trophies.length} / ${legends.length}`, 'section-label'); add('div', legends.map(l => character.trophies.includes(l.name) ? l.name.split(',')[0] : '???').join(' · '), 'props');
     add('div', `Contrats remplis : ${character.contracts}`, 'sub');
     add('div', `Plaques de donneurs : ${character.names.length} / ${NAMES.length}`, 'section-label'); for (const i of character.names) add('div', `${NAMES[i][0]}. ${NAMES[i][1]}`, 'props');
+    if (character.lampRound && character.lampClues?.length) { add('div', 'La tournée de Corvin', 'section-label'); for (const i of character.lampClues) add('div', LOGBOOK[i](character.lampRound)[1], 'props'); }
     if (character.shards) { add('div', 'Souvenirs d’Aube', 'section-label'); for (const t of SHARDS.slice(0, character.shards)) add('div', t, 'props'); }
     add('div', `Registre d'Orvain : ${character.pages} / ${PAGES.length} pages`, 'section-label');
     for (let i = 0; i < character.pages; i++) entry(i);
@@ -998,7 +999,7 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = f
     Object.assign(half, { half: true, minion: true, awake: true, stun: 0.5, scale: 0.62, radius: 9, hp: Math.round(half.hp * 0.32), damage: half.damage * 0.6, speed: half.speed * 1.5 }); half.maxHp = half.hp; world.enemies.push(half);
   }
   if (enemy.type === 'eteigneur') {
-    character.snufferKills++; progress('snuffer'); for (const e of world.enemies) if (e.minion && e.alive) e.alive = false;
+    character.snufferKills++; character.lampRound = null; character.lampClues = []; world.vigil = 0; progress('snuffer'); for (const e of world.enemies) if (e.minion && e.alive) e.alive = false;
     for (const b of world.braziers || []) { b.lit = true; b.type = 'brasero'; } world.shots = []; world.hazards = []; world.night = 0; updateTheme(); addBreach(enemy.x, enemy.y, 1.5);
     say('« C’est déjà le matin ? » Les quatre feux se rallument d’eux-mêmes.'); toast = 5;
   } else if (enemy.type === 'gardienne') {
@@ -1359,13 +1360,30 @@ function updateDive(e, dt) {
 }
 // L'Éteigneur souffle un brasero ; le héros les rallume en passant à côté.
 function tendBraziers(e, dt) {
-  for (const b of world.braziers) {
-    b.rest = Math.max(0, b.rest - dt);
-    if (!b.lit && !b.rest && Math.hypot(player.x - b.x, player.y - b.y) < 44) {
+  const goal = [...adventure.lampRound()].reverse(); // sa tournée, à l'envers
+  if (world.vigil > 0 && (world.vigil -= dt) <= 0) { for (const b of world.braziers) { snuff(b); b.good = false; } world.round = 0; e.cooldown = Math.max(e.cooldown, 1.2); say('Corvin se relève et souffle les quatre feux.'); }
+  world.braziers.forEach((b, i) => {
+    b.name = FIRES[i]; b.rest = Math.max(0, b.rest - dt);
+    const d = Math.hypot(player.x - b.x, player.y - b.y); if (d > 74) b.near = false;
+    if (!b.lit && !b.rest && d < 44) {
       b.lit = true; b.type = 'brasero'; play('braise'); world.rings.push({ x: b.x, y: b.y, radius: 90, age: 0, life: 0.5 }); const n = litCount();
       say(n >= 3 ? `${n} feux allumés : il brûle, frappez !` : `${n} feu${n > 1 ? 'x' : ''} sur 4 : encore de la lumière !`);
       if (n === 4) { e.stun = 2.2; sound('mortEteigneur', e, { gain: 0.6, rate: 1.2 }); say('Quatre feux ! Corvin vacille : frappez !'); }
     }
+    if (b.lit && !b.near && d < 44 && !(world.vigil > 0)) { b.near = true; visit(e, b, i, goal); }
+  });
+}
+// Passer près d'un feu allumé compte dans l'ordre, même s'il brûlait déjà.
+function visit(e, b, i, goal) {
+  const step = world.round || 0;
+  if (goal[step] === i) {
+    b.good = true; world.round = step + 1; play('cloche', { rate: 0.9 + step * 0.18, gain: 0.7 });
+    if (world.round < 4) { say('Une note juste. Corvin tressaille.'); return; }
+    world.vigil = 10; e.stun = 4; e.snuffing = false; e.wind = 0; world.hazards = []; world.shots = []; world.night = 0;
+    for (const o of world.braziers) { o.lit = true; o.type = 'brasero'; o.good = true; o.rest = 0; world.rings.push({ x: o.x, y: o.y, radius: 110, age: 0, life: 0.8 }); }
+    play('niveau'); sound('mortEteigneur', e, { gain: 0.7, rate: 1.2 }); say('« Qui… refait ma tournée ? » Corvin tombe à genoux et n’éteint plus rien. Frappez !'); toast = 5;
+  } else if (step && goal[step - 1] !== i) { // repasser au dernier feu juste ne casse rien
+    for (const o of world.braziers) o.good = false; world.round = 0; if (goal[0] === i) { b.good = true; world.round = 1; play('cloche', { rate: 0.9, gain: 0.7 }); } else { play('impactFonte', { rate: 0.6, gain: 0.5 }); if (litCount() < 4) say('La note retombe. Ce n’était pas le bon feu.'); }
   }
 }
 const snuff = b => { b.lit = false; b.type = 'brasero_froid'; b.rest = 3; sound('souffleNoir', b, { gain: 0.8 }); };
@@ -1385,9 +1403,9 @@ const BRAINS = {
   },
   snuffer(e, d, sees, dt) {
     if (!world.begun) { world.begun = true; }
-    tendBraziers(e, dt); e.open = litCount() >= 3 ? 0.2 : 0;
+    e.open = litCount() >= 3 ? 0.2 : 0;
     if (e.stun > 0) return;
-    if (!e.enraged && e.hp < e.maxHp / 2) {
+    if (!e.enraged && e.hp < e.maxHp / 2 && !(world.vigil > 0)) {
       e.enraged = true; world.night = 7; e.cooldown = 2.2; for (const b of world.braziers) { snuff(b); b.rest = 2; } sound('souffleNoir', e, { rate: 0.7 }); say('Corvin souffle tout : la grande nuit tombe !'); toast = 4;
       ['maree', 'cormoran', 'cormoran'].forEach((type, i) => { const a = i * 2.1, s = makeEnemy(type, e.x, e.y, e.level, Math.random); Object.assign(s, { minion: true, owner: e, awake: true, stun: 0.8 }); moveActor(world, s, Math.cos(a) * 58, Math.sin(a) * 58, s.radius); world.enemies.push(s); load(type); });
       return;
@@ -1397,7 +1415,7 @@ const BRAINS = {
     if (e.cooldown > 0 || !sees) return;
     e.cooldown = FAMILIES[e.type].rate * (e.enraged ? 0.78 : 1);
     const lit = world.braziers.filter(b => b.lit), a = angleTo(e), move = e.attackIndex++ % 4;
-    if (lit.length && (move === 1 || (move === 3 && lit.length > 1))) { // il vise un feu : on le voit venir
+    if (lit.length && !(world.vigil > 0) && (move === 1 || (move === 3 && lit.length > 1))) { // il vise un feu : on le voit venir
       const b = lit.sort((p, q) => Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y))[0], g = Math.atan2(b.y - e.y, b.x - e.x);
       e.mark = b; e.snuffing = true; e.wind = 1.25; animate(e, 1.35); e.dir = { x: Math.cos(g), y: Math.sin(g) }; sound('menace', e, { rate: 0.8 }); world.hazards.push({ x: b.x, y: b.y, radius: 56, age: 0, delay: 1.25, damage: 0, mark: true, cold: true });
     } else if (move === 0) { sound('menace', e); e.wind = 0.8; animate(e, 1); hazard(player.x, player.y, 78, 0.8, e.damage * 1.35); if (e.enraged) hazard(e.x, e.y, 95, 1.15, e.damage * 1.2); }
@@ -1530,6 +1548,7 @@ function update(dt) {
   for (const e of world.effects) e.age += dt;
   world.effects = world.effects.filter(e => e.age < 0.9);
   for (const p of world.places) if (p.opening > 0) p.opening -= dt;
+  if (world.braziers && world.boss?.alive && world.boss.awake) tendBraziers(world.boss, dt); // même quand Corvin prépare un coup ou vacille
   adventure.update(dt); if (world.night > 0) world.night -= dt;
   spawnTimer += dt;
   if (!world.camp && !world.grid && spawnTimer > 7) { spawnTimer = 0; if (!world.event && world.enemies.length < (world.region ? 15 : 11)) spawnEnemy(world, character.level, player); }

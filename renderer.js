@@ -99,7 +99,7 @@ function drawAlly(ctx, p, a) {
 }
 
 function drawPlace(ctx, p, place, active) {
-  if ((place.kind === 'page' || place.kind === 'quest') && place.opened) return;
+  if (['page', 'quest', 'carnet'].includes(place.kind) && place.opened) return;
   ctx.save(); ctx.translate(p.x, p.y);
   let top = -52;
   if (active) { ctx.strokeStyle = '#f0c070'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 1, 26, 13, 0, 0, Math.PI * 2); ctx.stroke(); }
@@ -126,7 +126,7 @@ function drawPlace(ctx, p, place, active) {
     top = -34; drawFigure(ctx, 'charognard', 0, 0, 1, 'walk', 0, 0.7);
   } else if (place.kind === 'crucible') {
     top = -42; drawDecor(ctx, 'creuset', 0, 0);
-  } else if (place.kind === 'page') {
+  } else if (place.kind === 'page' || place.kind === 'carnet') {
     top = -32; if (!place.opened) drawDecor(ctx, 'registre', 0, 0);
   } else if (place.kind === 'gate') {
     top = -24; drawDecor(ctx, 'gate', 0, 0);
@@ -380,7 +380,7 @@ function drawMap(ctx, world, player, at) {
   }
   ctx.globalAlpha = 0.8;
   ctx.drawImage(plan.canvas, ox - n * s - 3, oy - 3, plan.w, plan.h);
-  for (const p of world.places) if (isSeen(world, p) && !p.opened) dot(p.x / CELL, p.y / CELL, p.kind === 'chest' ? '#e6c45f' : p.kind === 'page' ? '#e8dcc0' : '#ff8b36', 5);
+  for (const p of world.places) if (isSeen(world, p) && !p.opened) dot(p.x / CELL, p.y / CELL, p.kind === 'chest' ? '#e6c45f' : p.kind === 'page' || p.kind === 'carnet' ? '#e8dcc0' : '#ff8b36', 5);
   if (world.reveal) for (const e of world.enemies) if (e.alive && e.champion) dot(e.x / CELL, e.y / CELL, e.legend ? '#ff5a3a' : '#7fb0ff', 5);
   for (const b of world.braziers || []) if (isSeen(world, b)) dot(b.x / CELL, b.y / CELL, b.lit ? '#ffb347' : '#5a5148', 5);
   if (world.ally) dot(world.ally.x / CELL, world.ally.y / CELL, '#a9d98a', 5);
@@ -543,6 +543,9 @@ export function render(ctx, w, h, player, world, target, place, map, quality = 1
   for (const e of world.enemies) if (e.alive && isVisible(world, e)) add(e, p => drawEnemy(ctx, p, e, e === target));
   for (const o of world.places) if (isSeen(world, o)) add(o, p => drawPlace(ctx, p, o, o === place));
   add(player, p => drawHero(ctx, p, player));
+  for (const b of world.braziers || []) if (b.name && isVisible(world, b)) add({ x: b.x + 1, y: b.y + 1 }, p => overlay.push(() => { // nom du feu, doré s'il est juste
+    ctx.font = '13px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#0c0a08'; ctx.strokeText(b.name, p.x, p.y - 44); ctx.fillStyle = b.good ? '#ffd36e' : '#b9ad98'; ctx.fillText(b.name, p.x, p.y - 44);
+  }));
   if (world.ally) add(world.ally, p => drawAlly(ctx, p, world.ally));
   if (world.decoy) add(world.decoy, p => drawDecoy(ctx, p, world.decoy));
   for (const b of world.bolts || []) add(b, p => drawBolt(ctx, p, b));

@@ -13,7 +13,7 @@ const SOURCES = {
   brasero: [FIRE, 235, 30, 1, 6], bougies: [CANDLE, 120, 10, 0.75, 0], barque: [SEA, 110, 24, 0.5, 0], cloche: [CANDLE, 200, 36, 0.8, 0], creuset: [FIRE, 150, 20, 0.8, 3]
 };
 const PLACES = {
-  merchant: [CANDLE, 105, 16, 0.7], gate: [CANDLE, 190, 40, 0.8], crucible: [FIRE, 170, 20, 0.9], page: [CANDLE, 85, 18, 0.7],
+  merchant: [CANDLE, 105, 16, 0.7], gate: [CANDLE, 190, 40, 0.8], crucible: [FIRE, 170, 20, 0.9], page: [CANDLE, 85, 18, 0.7], carnet: [CANDLE, 110, 18, 0.9],
   bronze: [EMBER, 130, 20, 0.8], tear: [SEA, 110, 18, 0.9], bottle: [SEA, 60, 8, 0.5], name: [CANDLE, 75, 14, 0.5], lure: [CANDLE, 190, 30, 0.9], belfry: [CANDLE, 210, 36, 0.9], shrine: [SEA, 130, 30, 0.75], captive: [CANDLE, 90, 14, 0.6],
   breach: [EMBER, 200, 34, 1], buoy: [SEA, 140, 46, 0.7]
 };
