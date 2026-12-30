@@ -4,7 +4,7 @@ import { FAMILIES, makeEnemy, makeLegend } from './monsters.js';
 import { isFloor, isVisible } from './grid.js';
 import { moveActor, steer } from './world.js';
 import { setBoost } from './data.js';
-import { LETTER, NAMES, PEOPLE, SHARDS } from './story.js';
+import { LETTER, LOGBOOK, NAMES, PEOPLE, SHARDS } from './story.js';
 import { accept, current, passed, questOf, running, stateOf, tracked } from './quetes.js';
 
 export const zoneKey = w => w.camp ? 'camp' : w.region === 'ile' ? w.grid ? `phare${w.depth}` : 'ile' : w.region === 'cote' ? w.grid ? 'cale' : 'greve' : w.grid ? `fonderie${w.depth}` : 'landes';
@@ -101,6 +101,8 @@ export function createAdventure(g) {
   // Rencontres de hasard : autels et coffres gardés.
   function dress(world, zone) {
     if (zone === 'phare3') return;
+    const half = { phare1: 0, phare2: 1 }[zone]; // carnets du veilleur : la tournée de Corvin
+    if (half !== undefined && !(c().lampClues || []).includes(half)) { const at = openSpot(240); if (at) world.places.push({ kind: 'carnet', name: 'Carnet du veilleur', ...at, radius: 8, half }); }
     for (let n = world.grid ? 1 : 2; n > 0; n--) { const at = openSpot(240); if (at) world.places.push({ kind: 'shrine', ...at, name: 'Autel', art: 'autel', tall: 46, radius: 14, boon: Math.floor(Math.random() * SHRINES.length) }); }
     for (const p of world.places) if (p.kind === 'shrine') p.name = SHRINES[p.boon].name;
     if (!world.grid) for (let n = zone === 'landes' ? 2 : 1; n > 0; n--) {
@@ -111,6 +113,12 @@ export function createAdventure(g) {
   }
 
   const towerOpen = () => !!c().towerKey || passed(c(), 'mousse') || stateOf(c(), questOf('mousse')).state === 'ready';
+
+  // Ordre dans lequel Corvin éteignait les feux, propre à chaque héros et retiré au sort après sa défaite.
+  function lampRound() {
+    if (!c().lampRound) { const r = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } c().lampRound = r; c().lampClues = []; }
+    return c().lampRound;
+  }
 
   /* ---------- Flèche ---------- */
   function aim() {
@@ -251,7 +259,7 @@ export function createAdventure(g) {
           ? ['Me touchez pas ! … Oh. Madame Isaure ?'.replace('Isaure', c().name || 'Isaure'), '— Bonsoir, Perrin. Tu as grandi.', 'Vous avez du verre sur la figure. Ils ont pris ma lampe, mais ils ont pas trouvé la clé. Je l’avais dans la chaussure.', '— On rentre. Marche derrière moi.']
           : ['Me touchez pas ! Je mords ! … T’es pas un naufrageur. T’as pas l’odeur.', 'C’est Ilse qui vous envoie ? Celle du feu ? On le voit, de là-haut, son feu. Je lui disais bonne nuit.', 'J’ai encore la clé du phare. Ils ont cherché partout, sauf dans ma chaussure. Vous marchez devant, hein ?'], () => {
           befriend({ ...near(p), kind: 'perrin', name: 'Perrin', sprite: 'perrin', scale: 1, pace: 0.85, hp: max, maxHp: max, goal: w().tower, half: Math.hypot(w().tower.x - p.x, w().tower.y - p.y) * 0.55,
-            arrived: () => { c().towerKey = true; const q = questOf('mousse'); if (current(c()) === q && c().quest.state === 'offer') accept(c(), q); found(p, 'perrin'); g.play('rare'); g.speak('perrin', ['On y est ! Attendez… la clé… voilà. Ça grince, c’est normal, ça a toujours grincé.', 'Moi, je reste en bas, dans la cuisine. Il y a un monsieur, tout en haut. Il souffle les lampes. Il m’a pas fait de mal, mais il fait froid quand il passe.']); },
+            arrived: () => { c().towerKey = true; const q = questOf('mousse'); if (current(c()) === q && c().quest.state === 'offer') accept(c(), q); found(p, 'perrin'); g.play('rare'); g.speak('perrin', ['On y est ! Attendez… la clé… voilà. Ça grince, c’est normal, ça a toujours grincé.', 'Moi, je reste en bas, dans la cuisine. Il y a un monsieur, tout en haut. Il souffle les lampes. Il m’a pas fait de mal, mais il fait froid quand il passe.', 'Il fait toujours sa tournée pareil. Le veilleur notait tout dans ses carnets, ils doivent traîner là-haut.']); },
             lost: () => { p.opened = false; aim(); g.say('Perrin s’est enfui vers le camp des naufrageurs. Retournez le chercher.'); } });
           aim(); g.say('Perrin vous suit. Conduisez-le jusqu’au phare.');
         }, 'En route');
@@ -307,8 +315,10 @@ export function createAdventure(g) {
   return {
     stage, aim, prey, spawn, get blessing() { return blessing; },
     reset() { endBlessing(true); }, testNote: note,
-    towerOpen, seekKey() { w().seekKey = true; aim(); },
-    interact(place) { if (place.kind === 'shrine') { if (!place.opened) bless(place); return true; } if (place.kind !== 'quest') return false; if (!place.opened) ACTS[place.what](place); return true; },
+    towerOpen, lampRound, seekKey() { w().seekKey = true; aim(); },
+    interact(place) { if (place.kind === 'shrine') { if (!place.opened) bless(place); return true; }
+      if (place.kind === 'carnet') { if (!place.opened) { place.opened = true; const r = lampRound(); c().lampClues = [...new Set([...(c().lampClues || []), place.half])].sort(); g.progress('carnet'); g.play('page'); g.letter(`Carnet du veilleur, ${c().lampClues.length} sur 2`, LOGBOOK[place.half](r)); } return true; }
+      if (place.kind !== 'quest') return false; if (!place.opened) ACTS[place.what](place); return true; },
     // Le héros quitte l'expédition : Grisou rentre s'il est à côté de lui.
     leave() { const a = w()?.ally; if (a?.kind === 'grisou' && Math.hypot(a.x - g.player.x, a.y - g.player.y) < 190) { w().ally = null; g.progress('grisou'); return true; } return false; },
     ringBuoy(place, waves) { start({ label: 'Appel de la bouée', x: place.x, y: place.y, r: 230, wait: 1.5, sound: 'vague', champion: true, waves, done: () => { w().places.push({ kind: 'chest', name: 'Coffre rendu par la mer', x: place.x + 50, y: place.y + 50, radius: 14, rich: true }); g.progress('buoy'); g.play('rare'); g.say('La mer se retire et laisse un coffre près de la bouée. Ouvrez-le !', 5); } }); },

@@ -289,4 +289,12 @@ export const SHARDS = [
   'Son dernier soir, elle m’a demandé de laisser la lampe allumée. J’ai trouvé comment.',
   'Le verre se souvient de la forme du souffle. C’est tout ce que je sais faire de vrai.'
 ];
+// Les quatre feux de la lanterne. Corvin les éteignait toujours dans le même ordre, tiré au sort pour chaque héros :
+// refaire sa tournée à l'envers le désarme. Deux carnets, dans les étages, permettent de la reconstituer.
+export const FIRES = ['Feu de la Mer', 'Feu de la Route', 'Feu des Tombes', 'Feu du Camp'];
+const fire = i => FIRES[i].toLowerCase().replace(/(mer|route|tombes|camp)$/, w => w[0].toUpperCase() + w.slice(1));
+export const LOGBOOK = [
+  r => ['Carnet du veilleur, première moitié', `« Corvin est monté à l’aube, comme toujours. Il souffle d’abord le ${fire(r[0])}. Puis, sans se presser, le ${fire(r[1])}. Je n’ai jamais osé lui demander pourquoi. »`],
+  r => ['Carnet du veilleur, seconde moitié', `« Il garde le ${fire(r[3])} pour la fin. Il dit que c’est lui qui ferme la nuit. Un soir, le petit a rallumé les quatre feux en refaisant sa tournée à l’envers. Corvin s’est assis par terre, et il n’a plus rien soufflé. On aurait dit que l’aube n’avait pas eu lieu. »`]
+];
 export const LETTER = ['Bouteille à la mer', 'Une écriture pressée. « Je ne reviendrai pas, Odrane. Le bateau est bon, c’est moi qui ne le suis pas. Vends ma montre. Ne m’attends pas. — Jonas »'];
