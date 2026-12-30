@@ -1,5 +1,5 @@
 // Le Creuset : attiser, fondre, refondre et couler l'empreinte d'un objet unique.
-import { UNIQUES, uniquesFor, baseOf, rollItem, makeUnique, makeEssential } from './items.js';
+import { UNIQUES, uniquesFor, baseOf, rollItem, wearableAt, makeUnique, makeEssential } from './items.js';
 
 export const MAX_TEMPER = 5;
 export const TEMPER_COST = [2, 3, 5, 8, 12];
@@ -28,7 +28,7 @@ export function temper(item) {
 
 // Nouvel objet du même modèle et de la même qualité, avec d'autres propriétés.
 export function recast(item, level) {
-  const next = rollItem(level, Math.random, 0, 0, { base: baseOf(item).name, quality: item.quality });
+  const next = wearableAt(rollItem(level, Math.random, 0, 0, { base: baseOf(item).name, quality: item.quality }), level);
   if (item.imprint) { next.imprint = item.imprint; const u = UNIQUES.find(x => x.name === item.imprint); next[u.power] = Math.max(next[u.power] || 0, u[u.power]); }
   return next;
 }
@@ -60,7 +60,7 @@ export function fuse(a, b, character, random = Math.random) {
   if (quality === 'unique') {
     if (a.quality === 'unique') { character.essentialBonus += BONUS_STEP; return random() < 0.5 ? a : b; }
     const all = uniquesFor().filter(u => u.type === type), pool = all.filter(u => u.min <= level);
-    return makeUnique((pool.length ? pool : all)[Math.floor(random() * (pool.length || all.length))].name, random);
+    return wearableAt(makeUnique((pool.length ? pool : all)[Math.floor(random() * (pool.length || all.length))].name, random), character.level);
   }
-  return rollItem(level, random, 0, 0, { type, quality });
+  return wearableAt(rollItem(level, random, 0, 0, { type, quality }), character.level);
 }

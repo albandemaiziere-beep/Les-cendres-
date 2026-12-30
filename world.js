@@ -1,5 +1,5 @@
 import { WORLD_RADIUS } from './data.js';
-import { rollItem, makeUnique } from './items.js';
+import { rollItem, makeUnique, rollPiece, wearableAt } from './items.js';
 import { makeEnemy, makeLegend, followers, pickFamily, coastPack, ISLE_PACKS } from './monsters.js';
 import { collideGrid, isFloor } from './grid.js';
 import { DUNGEON_NAME } from './dungeon.js';
@@ -96,37 +96,42 @@ export function spawnEnemy(world, level, player) {
   }
 }
 
+// Un objet sur dix est trop fort pour maintenant : 2 à 4 niveaux d'avance, à garder dans le sac. Les autres se portent tout de suite.
+function findItem(level, hero, luck, find) {
+  if (random() < 0.09 + Math.min(luck, 2) * 0.03) { const ahead = hero + 2 + Math.floor(random() * 3), item = rollItem(Math.max(level, ahead), random, luck, find); if (item.quality !== 'normal' && item.quality !== 'unique') item.need = ahead; return item; }
+  return wearableAt(rollItem(level, random, luck, find), hero);
+}
 // perks : statistiques du héros ; firstBandeau : le Bandeau d'Orvain n'a pas encore été trouvé.
 export function dropLoot(world, enemy, level, perks = {}, firstBandeau = false) {
-  const find = perks.find || 0;
+  const find = perks.find || 0, hero = perks.hero || level;
   const { x, y, champion } = enemy;
   if (enemy.minion) return;
   const gold = () => world.loot.push({ x: x - 9, y: y - 5, kind: 'gold', amount: 5 + Math.floor(random() * (14 + level * 3)) });
   if (enemy.boss) {
     for (let i = 0; i < 7; i++) {
       const a = i / 7 * Math.PI * 2, spot = { x: x + Math.cos(a) * 55, y: y + Math.sin(a) * 55 };
-      if (i < 3) world.loot.push({ ...spot, kind: 'item', item: i === 0 && enemy.type === 'fondeur' && (firstBandeau || random() < 0.25) ? makeUnique('Bandeau d’Orvain', random) : rollItem(level + 3, random, 1, find) });
+      if (i < 3) world.loot.push({ ...spot, kind: 'item', item: i === 0 && enemy.type === 'fondeur' && (firstBandeau || random() < 0.25) ? makeUnique('Bandeau d’Orvain', random) : i === 1 && random() < 0.4 && rollPiece(level, random) || findItem(level + 3, hero, 1, find) });
       else if (i < 5) world.loot.push({ ...spot, kind: 'gold', amount: 60 + level * 12 });
       else world.loot.push({ ...spot, kind: 'potion' });
     }
     return;
   }
-  if (enemy.legend) for (let i = 0; i < 2; i++) world.loot.push({ x: x + 30 - i * 60, y: y - 22, kind: 'item', item: rollItem(level + 2, random, 4, find) });
+  if (enemy.legend) for (let i = 0; i < 2; i++) world.loot.push({ x: x + 30 - i * 60, y: y - 22, kind: 'item', item: findItem(level + 2, hero, 4, find) });
   if (champion) {
     gold();
-    world.loot.push({ x: x + 9, y: y + 5, kind: 'item', item: rollItem(level, random, 1, find) });
+    world.loot.push({ x: x + 9, y: y + 5, kind: 'item', item: findItem(level, hero, 1, find) });
     return;
   }
   if (perks.ramBane && enemy.type === 'charognard') gold();
   const roll = random();
   if (roll < 0.45) gold();
   else if (roll < 0.6) world.loot.push({ x, y, kind: 'potion' });
-  else if (roll < 0.85) world.loot.push({ x, y, kind: 'item', item: rollItem(level, random, 0, find) });
+  else if (roll < 0.85) world.loot.push({ x, y, kind: 'item', item: findItem(level, hero, 0, find) });
 }
 
 export function openChest(world, place, level, find = 0) {
   place.opened = true; place.name = 'Vide';
-  world.loot.push({ x: place.x + 34, y: place.y + 8, kind: 'item', item: rollItem(level + 1, random, 1, find) });
+  world.loot.push({ x: place.x + 34, y: place.y + 8, kind: 'item', item: findItem(level + 1, level, 1, find) });
   world.loot.push({ x: place.x + 8, y: place.y + 36, kind: 'gold', amount: 20 + Math.floor(random() * (20 + level * 5)) });
   if (random() < 0.5) world.loot.push({ x: place.x + 32, y: place.y + 34, kind: 'potion' });
 }

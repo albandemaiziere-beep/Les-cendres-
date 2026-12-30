@@ -252,7 +252,7 @@ function drawEnemy(ctx, p, enemy, targeted) {
   const lift = enemy.bubble > 0 ? 12 + Math.sin(performance.now() / 300) * 3 : 0;
   drawFigure(ctx, enemy.type, p.x, p.y - lift, direction(enemy.dir), attacking ? 'attack' : 'walk',
     attacking ? 1 - enemy.animTime / enemy.animLength : enemy.step * 1.4, scale,
-    enemy.flash > 0 ? HIT : enemy.vitrified > 0 ? GLAZE : enemy.legend ? LEGEND : enemy.champion ? CHAMPION : null);
+    enemy.flash > 0 ? HIT : enemy.vitrified > 0 ? GLAZE : enemy.numb > 0 ? 'rgba(80,170,190,0.28)' : enemy.legend ? LEGEND : enemy.champion ? CHAMPION : null);
   if (enemy.boss && enemy.open > 0) {
     // Four ouvert ou lampe allumée : la lueur signale le moment de frapper.
     const lift = enemy.type === 'gardienne' ? 82 : 45, g = ctx.createRadialGradient(p.x, p.y - lift, 4, p.x, p.y - lift, 62);
@@ -300,7 +300,8 @@ function drawNameplate(ctx, p, enemy, targeted, top) {
   ctx.restore();
 }
 
-const QUALITY_COLORS = { normal: '#e8d8b8', magique: '#78a9e8', rare: '#e6c45f', unique: '#ff8f45', essentiel: '#7fe6d6' };
+const QUALITY_COLORS = { normal: '#e8d8b8', magique: '#78a9e8', rare: '#e6c45f', unique: '#ff8f45', essentiel: '#7fe6d6', panoplie: '#8fd86a' };
+let tags = []; // étiquettes d'objets déjà posées : elles s'empilent au lieu de se recouvrir
 
 function drawLoot(ctx, p, loot) {
   ctx.save(); ctx.translate(p.x, p.y); shadow(ctx, 8, 4);
@@ -311,7 +312,7 @@ function drawLoot(ctx, p, loot) {
     ctx.fillStyle = '#b8372f'; ctx.beginPath(); ctx.arc(0, -4, 5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#cdbf9f'; ctx.fillRect(-2, -13, 4, 5);
   } else {
-    const color = QUALITY_COLORS[loot.item.quality];
+    const color = QUALITY_COLORS[loot.item.set ? 'panoplie' : loot.item.quality];
     if (['rare', 'unique', 'essentiel'].includes(loot.item.quality)) {
       // Colonne de lumière : un bel objet se voit de loin.
       const h = loot.item.quality === 'rare' ? 85 : 130, beam = ctx.createLinearGradient(0, 0, 0, -h);
@@ -322,8 +323,11 @@ function drawLoot(ctx, p, loot) {
     overlay.push(() => {
       ctx.font = '12px Georgia, serif'; ctx.textAlign = 'center';
       const width = ctx.measureText(loot.item.name).width + 10;
-      ctx.fillStyle = '#0c0a08c4'; ctx.fillRect(p.x - width / 2, p.y - 40, width, 17);
-      ctx.fillStyle = color; ctx.fillText(loot.item.name, p.x, p.y - 27);
+      let y = p.y - 40, up = 0;
+      while (up < 5 && tags.some(t => Math.abs(t.x - p.x) < (t.w + width) / 2 && Math.abs(t.y - y) < 18)) { y -= 18; up++; }
+      tags.push({ x: p.x, y, w: width }); loot.stack = up;
+      ctx.fillStyle = '#0c0a08c4'; ctx.fillRect(p.x - width / 2, y, width, 17);
+      ctx.fillStyle = color; ctx.fillText(loot.item.name, p.x, y + 13);
     });
   }
   ctx.restore();
@@ -539,6 +543,7 @@ export function render(ctx, w, h, player, world, target, place, map, quality = 1
   for (const c of world.corpses) if (isVisible(world, c)) add(c, p => drawCorpse(ctx, p, c), 24);
   for (const s of world.scenery) if (isSeen(world, s)) add(s, p => drawScenery(ctx, p, s, !isVisible(world, s)));
   for (const d of world.deco || []) if (isSeen(world, d)) add(d, p => drawDecor(ctx, d.type, p.x, p.y, d.size, !isVisible(world, d)), 6);
+  tags = [];
   for (const l of world.loot) if (!l.taken && isSeen(world, l)) add(l, p => drawLoot(ctx, p, l));
   for (const e of world.enemies) if (e.alive && isVisible(world, e)) add(e, p => drawEnemy(ctx, p, e, e === target));
   for (const o of world.places) if (isSeen(world, o)) add(o, p => drawPlace(ctx, p, o, o === place));

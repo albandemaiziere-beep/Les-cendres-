@@ -1,5 +1,5 @@
 // Le campement : lieu sûr, marchand, coffre et départs. Prix et stock se règlent ici.
-import { rollItem } from './items.js';
+import { rollItem, wearableAt } from './items.js';
 
 export const CAMP_NAME = 'Camp du Dernier Feu';
 export const POTION_PRICE = 15;
@@ -21,7 +21,7 @@ export function sellPrice(item) {
   return Math.max(1, Math.round(raw * (QUALITY[item.quality] || 1)));
 }
 export const buyPrice = item => sellPrice(item) * BUY_FACTOR;
-export const rollStock = level => Array.from({ length: STOCK_SIZE }, () => rollItem(level, Math.random));
+export const rollStock = level => Array.from({ length: STOCK_SIZE }, () => wearableAt(rollItem(level, Math.random), level));
 
 export const ARRIVAL = { x: 45, y: 45 };
 export const CAMP_BREACH = { x: 112, y: 112 };

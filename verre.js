@@ -27,7 +27,7 @@ export function createGlass(g) {
     g.damageEnemy(e, h.amount, h.critical, '#c8f1ff', raw);
     return h;
   }
-  function vitrify(e) { if (!e.alive || e.vitrified > 0) return; e.glass = need(e); e.vitrified = e.boss ? 4 : GLASS.vitrified; g.sound('vitrifie', e, { gap: 120 }); }
+  function vitrify(e) { if (!e.alive || e.vitrified > 0) return; e.glass = need(e); e.vitrified = e.boss ? 4 : GLASS.vitrified; e.glazed = true; g.sound('vitrifie', e, { gap: 120 }); }
   function addGlass(e, n = 1) {
     if (!e.alive || e.vitrified > 0) return;
     e.glass = (e.glass || 0) + n + (me.rage > 0 ? 1 : 0); e.glassTime = GLASS.keep;

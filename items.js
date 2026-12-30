@@ -142,7 +142,22 @@ const LATE_UNIQUES = [
   { name: 'Capuchon de Corvin', power: 'killHeal', type: 'helm', look: 4, min: 8, defense: 7, critical: 7, speed: 6, killHeal: 5 },
   { name: 'Première Note', power: 'skill', type: 'amulet', min: 9, skill: 22, hp: 35, manaRegen: 2, find: 10 }
 ];
-const CATALOG = [...BASES, ...UNIQUES, ...ESSENTIALS, ...CANES, ...CANE_UNIQUES, ...TEARS, ...LATE_UNIQUES];
+// Pièces de panoplie : voir panoplies.js pour ce qu'elles donnent ensemble.
+export const PIECES = [
+  { name: 'Capuche de veille', set: 'veillee', type: 'helm', look: 1, min: 3, defense: 4, hp: 12, mana: 8 },
+  { name: 'Semelles du tour de garde', set: 'veillee', type: 'boots', min: 3, defense: 4, speed: 8 },
+  { name: 'Anneau du quart', set: 'veillee', type: 'ring', min: 4, hp: 14, critical: 4 },
+  { name: 'Lanterne de poche', set: 'veillee', type: 'amulet', min: 5, skill: 9, find: 8 },
+  { name: 'Croc du Grand Retour', set: 'retour', type: 'weapon', look: 1, min: 6, class: 'barbare', damage: 16, haste: 8 },
+  { name: 'Vareuse de naufragé', set: 'retour', type: 'armor', look: 1, min: 5, class: 'barbare', defense: 10, hp: 22 },
+  { name: 'Casque de quille', set: 'retour', type: 'helm', look: 4, min: 6, class: 'barbare', defense: 7, hp: 12 },
+  { name: 'Bottes de bord', set: 'retour', type: 'boots', min: 5, class: 'barbare', defense: 6, speed: 7 },
+  { name: 'Canne de l’apprentie', set: 'atelier', type: 'weapon', look: 1, min: 6, class: 'souffleuse', damage: 13, skill: 8 },
+  { name: 'Tablier de l’atelier', set: 'atelier', type: 'armor', look: 1, min: 5, class: 'souffleuse', defense: 9, hp: 14, mana: 12 },
+  { name: 'Fichu de l’atelier', set: 'atelier', type: 'helm', look: 1, min: 5, class: 'souffleuse', defense: 4, mana: 14, critical: 4 },
+  { name: 'Dé de verre', set: 'atelier', type: 'ring', min: 6, class: 'souffleuse', skill: 8, mana: 10 }
+];
+const CATALOG = [...BASES, ...UNIQUES, ...ESSENTIALS, ...CANES, ...CANE_UNIQUES, ...TEARS, ...LATE_UNIQUES, ...PIECES];
 const byName = new Map(CATALOG.map((entry, icon) => [entry.name, { ...entry, icon }]));
 BASES.push(...CANES); UNIQUES.push(...CANE_UNIQUES, ...LATE_UNIQUES); ESSENTIALS.push(...TEARS); // après le numéro des icônes
 for (const list of [BASES, UNIQUES]) for (const entry of list) if (entry.type === 'weapon') entry.class ||= 'barbare';
@@ -151,6 +166,10 @@ for (const list of [BASES, UNIQUES]) for (const entry of list) if (entry.type ==
 let lootClass = 'barbare';
 export const setLootClass = id => { lootClass = id; };
 const suits = entry => !entry.class || entry.class === lootClass;
+export const piecesFor = () => PIECES.filter(suits);
+// Ce que le héros a déjà trouvé : une panoplie commencée revient plus souvent.
+let seen = () => [];
+export const setSeen = fn => { seen = fn; };
 export const uniquesFor = () => UNIQUES.filter(suits);
 export const essentialsFor = () => ESSENTIALS.filter(suits);
 // Une arme trouvée avant les classes appartient au Barbare.
@@ -162,8 +181,8 @@ const newId = random => `${Date.now()}-${Math.floor(random() * 1e6)}`;
 const statsOf = ({ name, type, look, min, power, class: owner, ...stats }) => stats;
 
 export function makeUnique(name, random = Math.random) {
-  const entry = UNIQUES.find(u => u.name === name);
-  return { name, base: name, type: entry.type, quality: 'unique', ...statsOf(entry), id: newId(random) };
+  const entry = UNIQUES.find(u => u.name === name) || PIECES.find(p => p.name === name);
+  return { name, base: name, type: entry.type, quality: 'unique', need: entry.min, ...(entry.set && entry.class ? { class: entry.class } : {}), ...statsOf(entry), id: newId(random) };
 }
 
 export function makeEssential(type, random = Math.random) {
@@ -171,9 +190,19 @@ export function makeEssential(type, random = Math.random) {
   return { name: entry.name, base: entry.name, type, class: entry.class, quality: 'essentiel', ...statsOf(entry), id: newId(random) };
 }
 
+export function rollPiece(level, random = Math.random) {
+  const pool = piecesFor().filter(p => p.min <= level + 1); if (!pool.length) return null;
+  const found = seen(), begun = pool.filter(p => !found.includes(p.name) && pool.some(o => o.set === p.set && found.includes(o.name))), fresh = pool.filter(p => !found.includes(p.name));
+  const list = begun.length && random() < 0.65 ? begun : fresh.length && random() < 0.6 ? fresh : pool;
+  return makeUnique(list[Math.floor(random() * list.length)].name, random);
+}
+// Plafonne le niveau requis : ce qu'on achète, forge ou reçoit se porte tout de suite.
+export const wearableAt = (item, level) => { if (item?.need > level) item.need = level; return item; };
+
 // luck : 0 pour un ennemi ordinaire, 1 pour un champion ou un coffre. find : chance du héros, en %.
 export function rollItem(level, random, luck = 0, find = 0, forced = null) {
   luck = Number(luck);
+  if (!forced && random() < (0.006 + Math.min(luck, 2) * 0.028) * (1 + find / 100)) { const piece = rollPiece(level, random); if (piece) return piece; }
   if (!forced && random() < (0.007 + luck * 0.035) * (1 + find / 100)) {
     const pool = uniquesFor().filter(u => u.min <= level + 1 && !['Bandeau d’Orvain', 'Première Note', 'Capuchon de Corvin'].includes(u.name));
     if (pool.length) return makeUnique(pool[Math.floor(random() * pool.length)].name, random);
@@ -186,7 +215,8 @@ export function rollItem(level, random, luck = 0, find = 0, forced = null) {
   const base = wanted || bases[Math.max(Math.floor(random() * bases.length), Math.floor(random() * bases.length))];
   const roll = random() + luck * 0.35 + find / 400;
   const quality = forced?.quality || (roll > 0.87 ? 'rare' : roll > 0.5 ? 'magique' : 'normal');
-  const item = { name: base.name, base: base.name, type, quality, ...statsOf(base), id: newId(random) };
+  const need = Math.max(base.min, quality === 'rare' ? level - 1 : quality === 'magique' ? level - 2 : 1);
+  const item = { name: base.name, base: base.name, type, quality, need, ...statsOf(base), id: newId(random) };
   if (item.damage) item.damage += Math.floor(random() * level * 0.5);
   if (item.defense) item.defense += Math.floor(random() * level * 0.3);
 
