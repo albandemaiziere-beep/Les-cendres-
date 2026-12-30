@@ -127,7 +127,7 @@ export const QUESTS = [
     reward: { gold: 450, tears: 12, item: 'weapon' }
   },
   {
-    id: 'mousse', giver: 'ilse', title: 'Le mousse du Grand Retour', goal: 'Conduire Perrin au Phare noir', need: 1, event: 'perrin',
+    id: 'mousse', giver: 'ilse', title: 'Le mousse du Grand Retour', goal: 'Délivrer Perrin et le conduire au phare', need: 1, event: 'perrin',
     put: [{ zone: 'ile', kind: 'captive', count: 1 }],
     offer: ['Le Phare noir. C’est là qu’il faut la pendre. On l’entendra des landes jusqu’au large.', 'Il y a une barque sur la grève. Elle flotte à peu près. L’île, elle, n’est plus à personne : des naufrageurs s’y sont installés, avec de fausses lanternes.',
       'Il y avait un mousse au phare, Perrin. Dix ans, et la clé autour du cou. S’il est vivant, il est là-bas. S’il est là-bas, il a peur.', 'Trouve-le, et marche à sa vitesse. On n’est pas pressés à ce point.'],

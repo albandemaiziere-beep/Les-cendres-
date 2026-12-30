@@ -1,4 +1,4 @@
-# Les Cendres — Version 2.0
+# Les Cendres — Version 2.1
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -45,6 +45,9 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 2.1
+- La clé du phare : Perrin est toujours sur l'île tant que la porte est fermée, la flèche le montre, et la porte dit où trouver la clé.
 
 ## Nouveautés 2.0 : l'acte I est complet
 - **Quatre quêtes principales**, faites de 14 étapes à mener dans l'ordre : La route aux ossements, Le Fondeur aveugle, La Gardienne sans phare, La première note.

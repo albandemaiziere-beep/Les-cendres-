@@ -108,6 +108,7 @@ function drawPlace(ctx, p, place, active) {
   } else if (place.figure) {
     top = -place.tall - 6; drawFigure(ctx, place.figure === 'stray' ? 'charognard' : 'sonneuse', 0, 0, 1, 'walk', 0, place.figure === 'stray' ? 0.7 : 1);
   } else if (place.art) {
+    if (place.mark) drawMark(ctx, p, place.mark);
     top = -(place.tall || 72) - 6; drawDecor(ctx, place.art, 0, 0, 1, place.kind === 'shrine' && place.opened);
   } else if (place.kind === 'buoy') {
     top = -64; ctx.rotate(Math.sin(performance.now() / 900) * 0.05); drawDecor(ctx, 'bouee', 0, 0);

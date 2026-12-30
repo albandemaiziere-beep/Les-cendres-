@@ -5,7 +5,7 @@ import { isFloor, isVisible } from './grid.js';
 import { moveActor, steer } from './world.js';
 import { setBoost } from './data.js';
 import { LETTER, NAMES, PEOPLE, SHARDS } from './story.js';
-import { passed, questOf, running, stateOf, tracked } from './quetes.js';
+import { accept, current, passed, questOf, running, stateOf, tracked } from './quetes.js';
 
 export const zoneKey = w => w.camp ? 'camp' : w.region === 'ile' ? w.grid ? `phare${w.depth}` : 'ile' : w.region === 'cote' ? w.grid ? 'cale' : 'greve' : w.grid ? `fonderie${w.depth}` : 'landes';
 const placeOf = zone => zone.startsWith('fonderie') ? 'fonderie' : zone.startsWith('phare') || zone === 'ile' ? 'ile' : ['cale', 'greve'].includes(zone) ? 'greve' : 'landes';
@@ -30,7 +30,7 @@ const SPOTS = {
   tear: { name: 'Éclat de la lentille', art: 'larme', radius: 6, tall: 26 },
   menhir: { name: 'La pierre debout', art: 'menhir', radius: 17, tall: 62, dark: true },
   stray: { name: 'Grisou', kind: 'stray', radius: 10, tall: 28, dark: true },
-  captive: { name: 'Un enfant ligoté', art: 'captif', radius: 9, tall: 36, soft: true },
+  captive: { name: 'Un enfant ligoté', mark: 'ready', art: 'captif', radius: 9, tall: 36, soft: true },
   lure: { name: 'Fausse lanterne', art: 'autel', radius: 14, tall: 46 },
   brune: { name: 'Une sonneuse, à l’écart', kind: 'brune', radius: 10, tall: 56, dark: true },
   belfry: { name: 'La cloche refondue', art: 'cloche', radius: 20, tall: 72 }
@@ -79,6 +79,8 @@ export function createAdventure(g) {
       const found = s.got?.[zone] || 0, there = world.places.filter(p => p.quest === q.id && !p.opened).length;
       for (let n = Math.min(rule.count - found, q.need - s.count) - there; n > 0; n--) addSpot(world, q.id, rule.kind);
     }
+    // Tant que le phare est fermé, Perrin et sa clé sont sur l'île, que la quête soit acceptée ou non.
+    if (zone === 'ile' && !towerOpen() && world.ally?.kind !== 'perrin' && !world.places.some(p => p.what === 'captive' && !p.opened)) addSpot(world, 'mousse', 'captive');
     for (const name of wantedLegends(zone)) if (!world.enemies.some(e => e.alive && e.name.startsWith(name))) {
       const at = openSpot(320, 30); if (at) { const e = makeLegend(placeOf(zone), at.x, at.y, level(), Math.random, name); g.load(e.type); world.enemies.push(e); }
     }
@@ -108,6 +110,8 @@ export function createAdventure(g) {
     }
   }
 
+  const towerOpen = () => !!c().towerKey || passed(c(), 'mousse') || stateOf(c(), questOf('mousse')).state === 'ready';
+
   /* ---------- Flèche ---------- */
   function aim() {
     const world = w(); if (world.camp) return;
@@ -118,7 +122,8 @@ export function createAdventure(g) {
     const foe = world.event?.foes.filter(f => f.alive).sort((a, b) => Math.hypot(a.x - g.player.x, a.y - g.player.y) - Math.hypot(b.x - g.player.x, b.y - g.player.y))[0];
     if (foe && Math.hypot(foe.x - g.player.x, foe.y - g.player.y) > 230) world.objective = foe; // un gardien traîne au loin
     else if (world.ally?.goal) world.objective = world.ally.goal;
-    else world.objective = near || (world.grid ? null : world.gateway);
+    else if (world.seekKey && !towerOpen() && open.some(p => p.what === 'captive')) world.objective = open.find(p => p.what === 'captive'); // la porte est fermée : d'abord la clé
+    else world.objective = near || (world.gateway === world.tower && !towerOpen() && open.find(p => p.what === 'captive')) || (world.grid ? null : world.gateway);
   }
 
   /* ---------- Combats provoqués ---------- */
@@ -246,7 +251,7 @@ export function createAdventure(g) {
           ? ['Me touchez pas ! … Oh. Madame Isaure ?'.replace('Isaure', c().name || 'Isaure'), '— Bonsoir, Perrin. Tu as grandi.', 'Vous avez du verre sur la figure. Ils ont pris ma lampe, mais ils ont pas trouvé la clé. Je l’avais dans la chaussure.', '— On rentre. Marche derrière moi.']
           : ['Me touchez pas ! Je mords ! … T’es pas un naufrageur. T’as pas l’odeur.', 'C’est Ilse qui vous envoie ? Celle du feu ? On le voit, de là-haut, son feu. Je lui disais bonne nuit.', 'J’ai encore la clé du phare. Ils ont cherché partout, sauf dans ma chaussure. Vous marchez devant, hein ?'], () => {
           befriend({ ...near(p), kind: 'perrin', name: 'Perrin', sprite: 'perrin', scale: 1, pace: 0.85, hp: max, maxHp: max, goal: w().tower, half: Math.hypot(w().tower.x - p.x, w().tower.y - p.y) * 0.55,
-            arrived: () => { found(p, 'perrin'); g.play('rare'); g.speak('perrin', ['On y est ! Attendez… la clé… voilà. Ça grince, c’est normal, ça a toujours grincé.', 'Moi, je reste en bas, dans la cuisine. Il y a un monsieur, tout en haut. Il souffle les lampes. Il m’a pas fait de mal, mais il fait froid quand il passe.']); },
+            arrived: () => { c().towerKey = true; const q = questOf('mousse'); if (current(c()) === q && c().quest.state === 'offer') accept(c(), q); found(p, 'perrin'); g.play('rare'); g.speak('perrin', ['On y est ! Attendez… la clé… voilà. Ça grince, c’est normal, ça a toujours grincé.', 'Moi, je reste en bas, dans la cuisine. Il y a un monsieur, tout en haut. Il souffle les lampes. Il m’a pas fait de mal, mais il fait froid quand il passe.']); },
             lost: () => { p.opened = false; aim(); g.say('Perrin s’est enfui vers le camp des naufrageurs. Retournez le chercher.'); } });
           aim(); g.say('Perrin vous suit. Conduisez-le jusqu’au phare.');
         }, 'En route');
@@ -302,7 +307,7 @@ export function createAdventure(g) {
   return {
     stage, aim, prey, spawn, get blessing() { return blessing; },
     reset() { endBlessing(true); }, testNote: note,
-    towerOpen: () => passed(c(), 'mousse') || (stateOf(c(), questOf('mousse')).state === 'ready'),
+    towerOpen, seekKey() { w().seekKey = true; aim(); },
     interact(place) { if (place.kind === 'shrine') { if (!place.opened) bless(place); return true; } if (place.kind !== 'quest') return false; if (!place.opened) ACTS[place.what](place); return true; },
     // Le héros quitte l'expédition : Grisou rentre s'il est à côté de lui.
     leave() { const a = w()?.ally; if (a?.kind === 'grisou' && Math.hypot(a.x - g.player.x, a.y - g.player.y) < 190) { w().ally = null; g.progress('grisou'); return true; } return false; },
