@@ -2,6 +2,7 @@ import { SLOTS, baseOf } from './items.js';
 import { attributesOf, freshBuild, skillAt } from './skills.js';
 import { CLASSES, classOf } from './classes.js';
 import { vowOf } from './choix.js';
+import { bonusesOf } from './panoplies.js';
 
 export const SAVE_KEY = 'les-cendres-character-v02';
 export const OLD_SAVE_KEY = 'les-cendres-character-v01';
@@ -16,7 +17,7 @@ export function freshCharacter() {
     choices: {}, // réponses données aux grands moments de l'histoire
     deeds: {}, // hauts faits, par événement de quête
     equipment: Object.fromEntries(SLOTS.map(slot => [slot, null])),
-    stash: [], stock: null, bossKills: 0, found: [],
+    stash: [], stock: null, bossKills: 0, found: [], duos: [],
     quest: { index: 0, state: 'offer', count: 0 }, pages: 0, tears: 0, crucible: false, essentialBonus: 0, keeperKills: 0, snufferKills: 0,
     sides: {}, missed: [], quests: 2, track: null, boons: {}, trophies: [], names: [], shards: 0, contracts: 0, contract: null, acts: [], hard: false,
     ...freshBuild()
@@ -35,12 +36,13 @@ export const setBoost = stats => { boost = stats; };
 export function derive(character) {
   const own = classOf(character), attributes = attributesOf(character);
   const worn = Object.values(character.equipment).filter(Boolean);
-  const vow = vowOf(character) || {}, extras = [...Object.values(character.boons || {}).map(b => b.stats), ...(boost ? [boost] : [])];
+  const vow = vowOf(character) || {}, kit = bonusesOf(worn), extras = [...Object.values(character.boons || {}).map(b => b.stats), ...kit.stats, ...(boost ? [boost] : [])];
   const sum = key => worn.reduce((total, item) => total + (item[key] || 0), 0)
     + Object.entries(character.attributes).reduce((total, [id, points]) => total + points * (attributes[id]?.[key] || 0), 0)
     + (extras.length ? extras.reduce((total, e) => total + (e[key] || 0), 0) : 0);
   const armorRank = character.skills.scorie || 0;
   return {
+    powers: kit.powers,
     damage: Math.round(character.baseDamage + (character.level - 1) * 2 + sum('damage')),
     maxHp: Math.round((character.baseHp + (character.level - 1) * own.hpLevel + sum('hp')) * (1 + (vow.life || 0) / 100)),
     maxMana: own.mana + (character.level - 1) * own.manaLevel + sum('mana'),

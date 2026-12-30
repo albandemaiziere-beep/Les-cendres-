@@ -1,5 +1,5 @@
 import { xpToNext, derive, appearance, setBoost, BAG_MAX } from './data.js';
-import { STAT_LABELS, TYPE_LABELS, SLOTS, CLASS_LABELS, uniquesFor, ownerOf, setLootClass, baseOf, rollItem, makeUnique } from './items.js';
+import { STAT_LABELS, TYPE_LABELS, SLOTS, CLASS_LABELS, uniquesFor, ownerOf, setLootClass, baseOf, rollItem, makeUnique, piecesFor, rollPiece, setSeen, wearableAt, PIECES } from './items.js';
 import { CHAPTERS, FIRES, LOGBOOK, NAMES, PEOPLE, QUESTS, PAGES, SHARDS, TALK } from './story.js';
 import { accept, advance, allSides, chapterOf, chaptersDone, current, drawContract, finish, forGiver, known, markOf, passed, questOf, running, sidesOf, stateOf, tracked } from './quetes.js';
 import { createAdventure, zoneKey } from './aventure.js';
@@ -19,6 +19,7 @@ import { createDungeon } from './dungeon.js';
 import { DASH, LINE, aimAt, nearest, pickFocus, zoneOf } from './visee.js';
 import { isFloor, isVisible, isSeen, updateVision, pathDirection } from './grid.js';
 import { createWorld, createCoast, createIsle, dropLoot, openChest, spawnEnemy, moveActor, separate, steer } from './world.js';
+import { SETS, DUOS, bonusTexts, duosWorn, piecesWorn } from './panoplies.js';
 import { createCamp, rollStock, buyPrice, sellPrice, POTION_PRICE, DEATH_GOLD_LOSS, BAG_STEP, BAG_PRICES, ARRIVAL, CAMP_BREACH, CRUCIBLE } from './camp.js';
 import { decorate } from './lumiere.js';
 import { worldToScreen, screenToWorldDirection, render } from './renderer.js';
@@ -39,7 +40,7 @@ let keys = {}, last = 0, attackTimer = 0, spawnTimer = 0, toast = 0, selected = 
 let camp = null, field = null, expedition = [], placeTarget = null, travel = null, afterDeath = null, trade = null;
 let potionWait = 0;
 let chosen = null, focus = null, armed = 0, held = null, zoneTimer = 0; // visée : voir visee.js
-setLootClass(character.class);
+setLootClass(character.class); setSeen(() => character.found);
 let queued = null, chosenSkill = classOf(character).first, cooldowns = {};
 let prey = null; // ce que poursuit le monstre en train de réfléchir : le héros, ou un Reflet
 const stick = { x: 0, y: 0, active: false };
@@ -405,7 +406,7 @@ function talkContract() {
   const pay = () => {
     if (at >= 0) character.inventory[at] = null;
     character.gold += k.gold; character.tears += k.tears; character.contracts++; character.contract = null;
-    const extra = k.prize ? give(rollItem(character.level + 2, Math.random, 1, 0, { type: ['weapon', 'armor', 'helm', 'boots', 'ring', 'amulet'][Math.floor(Math.random() * 6)], quality: 'rare' })) : null;
+    const extra = k.prize ? give(Math.random() < 0.5 && rollPiece(character.level) || rollItem(character.level + 2, Math.random, 1, 0, { type: ['weapon', 'armor', 'helm', 'boots', 'ring', 'amulet'][Math.floor(Math.random() * 6)], quality: 'rare' })) : null;
     gainXp(Math.round(xpToNext(character.level) * 0.18)); play('vendre'); persist(); updateHud(); updateQuest(); say(`Contrat payé : ${k.gold} or, ${k.tears} larmes${extra ? `, ${extra}` : ''}.`);
   };
   speak('odrane', [at >= 0 ? `« ${character.inventory[at].name} ». Le client va pleurer de joie, ou d’autre chose. Je le prends.` : 'Propre et rapide. J’aime bien travailler avec toi. Tu ne poses pas de questions, et tu ne saignes pas sur mes tapis.'], pay, 'Être payé');
@@ -453,11 +454,12 @@ const CHOICE_BOONS = {
   'lettre:douce': { name: 'Montre de Jonas', text: '+12 % de trouvailles', stats: { find: 12 } }
 };
 function give(item) {
+  wearableAt(item, character.level);
   const free = character.inventory.indexOf(null);
-  if (free >= 0) character.inventory[free] = item;
+  if (wearIfFree(item)) { /* porté aussitôt */ }
+  else if (free >= 0) character.inventory[free] = item;
   else camp.loot.push({ x: player.x + 26, y: player.y + 12, kind: 'item', item });
-  if (item.quality === 'unique' && !character.found.includes(item.name)) character.found.push(item.name);
-  return item.name;
+  noteFound(item); return item.name;
 }
 function reward(q) {
   const r = q.reward, got = [];
@@ -536,6 +538,9 @@ function journalPages(add, entry) {
     for (const q of done) add('div', `✓ ${q.title}`, 'sub step');
   } else {
     const boons = Object.values(character.boons); add('div', 'Bienfaits durables', 'section-label'); if (!boons.length) add('p', 'Certaines quêtes laissent une trace pour toujours.', 'sub'); for (const b of boons) add('div', `${b.name} : ${b.text}`, 'props');
+    add('div', 'Panoplies', 'section-label');
+    for (const [id, set] of Object.entries(SETS)) if (!set.class || set.class === character.class) add('div', `${set.name} (${setProgress(id)}) : ${setPieces(id).map(p => character.found.includes(p.name) ? p.name : '???').join(' · ')}`, 'props');
+    add('div', `Duos découverts : ${character.duos.length} / ${DUOS.length}`, 'section-label'); add('div', 'Certains objets uniques se répondent quand on les porte ensemble.', 'sub'); for (const d of DUOS) if (character.duos.includes(d.id)) add('div', `${d.name} (${d.items.join(' et ')}) : ${d.text}`, 'props');
     const legends = Object.values(LEGENDS).flat(); add('div', `Tableau de chasse : ${character.trophies.length} / ${legends.length}`, 'section-label'); add('div', legends.map(l => character.trophies.includes(l.name) ? l.name.split(',')[0] : '???').join(' · '), 'props');
     add('div', `Contrats remplis : ${character.contracts}`, 'sub');
     add('div', `Plaques de donneurs : ${character.names.length} / ${NAMES.length}`, 'section-label'); for (const i of character.names) add('div', `${NAMES[i][0]}. ${NAMES[i][1]}`, 'props');
@@ -575,7 +580,7 @@ function renderForge(note = '') {
       const from = first.quality, made = fuse(first, second, character), better = ['normal', 'magique', 'rare', 'unique', 'essentiel'];
       character.tears -= cost; character.inventory[fusing] = made; character.inventory[selected.key] = null;
       selected = { where: 'bag', key: fusing }; fusing = null;
-      if (made.quality === 'unique' && !character.found.includes(made.name)) character.found.push(made.name);
+      noteFound(made);
       const up = better.indexOf(made.quality) > better.indexOf(from);
       play(up ? 'fusion' : 'fusionRate'); if (up && ['unique', 'essentiel'].includes(made.quality)) play('unique');
       progress('fuse'); persist(); updateHud(); renderForge(`${up ? 'La fonte a pris' : 'La fonte a refroidi trop vite'} : ${made.name}, ${made.quality}.`);
@@ -589,7 +594,7 @@ function renderForge(note = '') {
     if (character.bossKills < UNLOCK.imprint) add('div', 'Endormir Orvain à nouveau révélera d’autres procédés.', 'sub');
     return;
   }
-  add('strong', titleOf(item), `item-${item.quality}`); add('div', itemLines(item).join(' · '), 'props');
+  add('strong', titleOf(item), `item-${tint(item)}`); add('div', itemLines(item).join(' · '), 'props');
   // Une action qui détruit demande deux touchers.
   const action = (id, label, cost, run, destroys = false) => {
     const b = add('button', confirming === id ? 'Confirmer ?' : `${label}${cost ? ` : ${cost} larmes` : ''}`, 'ui-btn' + (confirming === id ? ' on' : ''));
@@ -608,7 +613,7 @@ function renderForge(note = '') {
     action('recast', heat ? 'Refondre (perd son attisage)' : 'Refondre ses propriétés', recastCost(item), () => { from[selected.key] = recast(item, character.level); return 'Le métal a pris une autre forme.'; }, true);
   }
   if (character.bossKills >= UNLOCK.imprint && item.quality === 'rare' && !item.imprint) {
-    const sources = character.inventory.map((u, i) => [u, i]).filter(([u]) => u?.quality === 'unique' && u.type === item.type);
+    const sources = character.inventory.map((u, i) => [u, i]).filter(([u]) => u?.quality === 'unique' && !u.set && u.type === item.type);
     for (const [u, i] of sources) action(`imprint${i}`, `Couler l'empreinte de ${u.name}, qui sera détruit`, IMPRINT_COST, () => { imprint(item, u); character.inventory[i] = null; return `Le pouvoir de ${u.name} vit désormais ici.`; }, true);
     if (!sources.length) add('div', 'Avec un unique du même type dans le sac, vous pourriez couler son empreinte ici.', 'sub');
   }
@@ -624,6 +629,7 @@ function openTrade(mode) {
 }
 function closeTrade() { $('tradeOverlay').classList.add('hidden'); selected = null; }
 
+let selling = null; // objet précieux dont la vente attend une confirmation
 function growBag() {
   while (character.inventory.length < BAG_MAX) { character.inventory.push(null); if (character.inventory.length % BAG_STEP === 0) break; }
   persist();
@@ -639,7 +645,9 @@ function renderTrade(note = '') {
   $('bagTitle').textContent = `Votre sac : ${character.inventory.filter(Boolean).length} / ${character.inventory.length}`;
   $('tradeBag').replaceChildren(...character.inventory.map((item, key) => slotButton(item, 'Vide', { where: 'bag', key }, renderTrade)));
 
-  const add = detailPanel('tradeDetails');
+  if (selected?.where !== 'bag' || character.inventory[selected.key] !== selling) selling = null;
+  const add = detailPanel('tradeDetails'), info = $('tradeDetails').firstChild;
+  $('tradeBag').querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
   const from = selected && (selected.where === 'bag' ? character.inventory : other), item = from?.[selected.key];
   if (item) {
     describe(add, item);
@@ -647,21 +655,27 @@ function renderTrade(note = '') {
     const price = shop ? (mine ? sellPrice(item) : Math.round(buyPrice(item) * (character.choices.lettre === 'vraie' ? LETTER_DISCOUNT : 1))) : 0;
     const label = !shop ? (mine ? 'Déposer' : 'Reprendre') : mine ? `Vendre ${price} or` : `Acheter ${price} or`;
     const full = !(shop && mine) && !to.includes(null), poor = shop && !mine && character.gold < price;
-    const button = add('button', label, 'ui-btn on'); button.disabled = full || poor;
+    if (note) info.prepend(Object.assign(document.createElement('div'), { textContent: note, className: 'sub' }));
+    const precious = shop && mine && ['unique', 'essentiel'].includes(item.quality), button = add('button', precious && selling === item ? 'Confirmer la vente ?' : label, 'ui-btn on'); button.disabled = full || poor;
     if (full) add('div', mine ? 'Le coffre est plein.' : 'Votre sac est plein.', 'sub');
     else if (poor) add('div', `Il vous manque ${price - character.gold} or.`, 'sub');
     button.onclick = () => {
-      from[selected.key] = null;
+      if (precious && selling !== item) { selling = item; return renderTrade('Pièce précieuse : touchez encore pour la vendre.'); }
+      selling = null; const place = selected.key; from[place] = null;
       if (shop && mine) { // l'objet vendu reste rachetable s'il y a de la place
         const free = other.indexOf(null); if (free >= 0) other[free] = item;
       } else to[to.indexOf(null)] = item;
       if (shop) character.gold += mine ? price : -price;
       play(shop ? 'vendre' : 'objet');
       selected = null; persist(); updateHud();
+      if (shop && mine) { // on enchaîne : l'objet suivant du sac se présente tout seul
+        const order = [...from.keys()], next = [...order.slice(place + 1), ...order.slice(0, place).reverse()].find(i => from[i]);
+        if (next !== undefined) selected = { where: 'bag', key: next };
+      }
       renderTrade(!shop ? `${item.name} : c'est fait.` : `${item.name} ${mine ? 'vendu' : 'acheté'}.`);
     };
     if (shop && !mine && canWear(item) && !full && !poor) add('button', 'Acheter et équiper', 'ui-btn').onclick = () => {
-      button.onclick(); const i = character.inventory.indexOf(item); if (i >= 0) equipItem(i); selected = null; renderTrade(`${item.name} acheté et équipé.`);
+      button.onclick(); const i = character.inventory.indexOf(item); if (i >= 0) equipItem(i); selected = null; selling = null; renderTrade(`${item.name} acheté et équipé.`);
     };
   } else add('div', note || (shop ? 'Touchez un objet pour l’acheter ou le vendre.' : 'Touchez un objet pour le déplacer.'), 'sub');
   if (shop) {
@@ -723,19 +737,21 @@ function itemLines(item) {
   return Object.keys(STAT_LABELS).filter(k => item[k]).map(k => STAT_LABELS[k](item[k]));
 }
 
+const tint = item => item.set ? 'panoplie' : item.quality;
 const titleOf = item => item.temper ? `${item.name} +${item.temper}` : item.name;
 
 function slotButton(item, label, ref, redraw = renderInventory) {
   const button = document.createElement('button');
-  button.className = 'slot' + (item ? ` item-${item.quality} full` : ' empty');
+  button.className = 'slot' + (item ? ` item-${tint(item)} full` : ' empty');
   if (selected && selected.where === ref.where && selected.key === ref.key) button.classList.add('selected');
   if (item) {
     const icon = document.createElement('i'), n = baseOf(item).icon;
     icon.className = 'icon'; icon.style.backgroundPosition = `${-(n % 8) * 48}px ${-Math.floor(n / 8) * 48}px`;
     button.append(icon); button.setAttribute('aria-label', item.name);
     if (item.temper) { const t = document.createElement('b'); t.textContent = `+${item.temper}`; button.append(t); }
-    const better = ref.where !== 'worn' && verdict(item);
-    if (better) { const m = document.createElement('em'); m.className = better > 0 ? 'up' : 'down'; m.textContent = better > 0 ? '▲' : '▼'; button.append(m); }
+    const better = ref.where !== 'worn' && verdict(item), locked = item.need > character.level && forClass(item);
+    if (locked) { const m = document.createElement('em'); m.className = 'lock'; m.textContent = `niv. ${item.need}`; button.append(m); button.classList.add('locked'); }
+    else if (better) { const m = document.createElement('em'); m.className = better > 0 ? 'up' : 'down'; m.textContent = better > 0 ? '▲' : '▼'; button.append(m); }
   } else button.textContent = label;
   button.disabled = !item;
   button.onclick = () => { selected = trade && redraw === renderTrade && button.classList.contains('selected') ? null : ref; redraw(); }; // au commerce, un second toucher referme
@@ -754,15 +770,17 @@ const COMPARED = { damage: ['Dégâts'], critical: ['Critique', ' %'], haste: ['
 const COVERED = new Set(['damage', 'critical', 'haste', 'skill', 'defense', 'hp', 'mana', 'manaRegen', 'speed', 'leech', 'find']);
 const wearing = (item, slot) => derive({ ...character, equipment: { ...character.equipment, [slot]: item } });
 const slotsFor = item => item.type === 'ring' ? character.equipment.ring && character.equipment.ring2 ? ['ring', 'ring2'] : [character.equipment.ring ? 'ring2' : 'ring'] : [item.type];
-const canWear = item => { const owner = ownerOf(item); return !owner || owner === character.class; };
+const forClass = item => { const owner = ownerOf(item); return !owner || owner === character.class; };
+const canWear = item => forClass(item) && !(item.need > character.level);
 const rating = d => d.damage * (1 + d.critical / 100) * (1 + d.haste / 200) * (1 + d.skill / 250) * (1 + d.leech / 60) * d.maxHp * (20 + d.defense) * (1 + (d.maxMana + d.manaRegen * 15) / 400) * (1 + d.speed / 200);
 const powersOf = item => item ? Object.keys(STAT_LABELS).filter(k => item[k] && !COVERED.has(k)).map(k => STAT_LABELS[k](item[k])) : [];
 const number = v => String(Math.round(v * 10) / 10).replace('.', ',');
 // 1 : meilleur, -1 : moins bon, 0 : équivalent, null : ne se porte pas.
 function verdict(item) {
-  if (!canWear(item)) return null;
+  if (!forClass(item)) return null;
   const now = rating(derive(character)), best = Math.max(...slotsFor(item).map(slot => rating(wearing(item, slot)) / now));
   const worn = slotsFor(item).map(slot => character.equipment[slot]);
+  if (item.set && !slotsFor(item).some(slot => character.equipment[slot]?.set)) { const kept = piecesWorn(wornNow())[item.set]; if (kept && best > 0.85) return 1; } // une pièce de plus vaut mieux que ses chiffres
   if (Math.abs(best - 1) < 0.01) return worn.some(w => !w) || powersOf(item).length > Math.min(...worn.map(w => powersOf(w).length)) ? 1 : 0;
   return best > 1 ? 1 : -1;
 }
@@ -778,7 +796,7 @@ function compare(add, item) {
     const box = add('div', '', 'gains');
     for (const [up, text, gain] of rows) { const row = document.createElement('div'), b = document.createElement('b'); row.className = up ? 'up' : 'down'; row.textContent = text; b.textContent = gain; row.append(b); box.append(row); }
     if (!rows.length) box.textContent = 'Mêmes statistiques.';
-    const had = powersOf(worn), has = powersOf(item);
+    const kit = list => bonusTexts(list.filter(Boolean), character.duos), had = [...powersOf(worn), ...kit(Object.values(character.equipment))], has = [...powersOf(item), ...kit(Object.values({ ...character.equipment, [slot]: item }))];
     for (const p of has.filter(x => !had.includes(x))) add('div', `Gagne : ${p}`, 'up');
     for (const p of had.filter(x => !has.includes(x))) add('div', `Perd : ${p}`, 'down');
   }
@@ -786,12 +804,20 @@ function compare(add, item) {
 
 // La comparaison vient en premier : c'est elle qui aide à décider.
 function describe(add, item, versus = true) {
-  add('strong', titleOf(item), `item-${item.quality}`);
+  add('strong', titleOf(item), `item-${tint(item)}`);
   const owner = ownerOf(item); if (owner && (item.class || owner !== character.class)) add('div', `Réservé : ${CLASS_LABELS[owner]}`, item.class ? 'item-essentiel' : 'sub');
-  if (versus && canWear(item)) compare(add, item);
-  add('div', `${TYPE_LABELS[item.type]} · ${item.quality === 'unique' || item.base === item.name ? '' : `${item.base || item.name} · `}${item.quality}`, versus ? 'sub versus' : 'sub');
+  if (item.need > 1) add('div', `Niveau ${item.need} requis${item.need > character.level ? ` (vous êtes niveau ${character.level})` : ''}`, item.need > character.level ? 'down' : 'sub');
+  if (versus && forClass(item)) compare(add, item);
+  add('div', `${TYPE_LABELS[item.type]} · ${item.quality === 'unique' || item.base === item.name ? '' : `${item.base || item.name} · `}${item.set ? 'pièce de panoplie' : item.quality}`, versus ? 'sub versus' : 'sub');
   if (item.imprint) add('div', `Empreinte : ${item.imprint}`, 'item-unique');
   add('div', itemLines(item).join(' · '), 'props');
+  if (item.set) {
+    const set = SETS[item.set], worn = wornNow(), count = piecesWorn(worn)[item.set] || 0;
+    add('div', `${set.name} : ${count} portée${count > 1 ? 's' : ''} sur ${setPieces(item.set).length}`, 'item-panoplie');
+    for (const p of setPieces(item.set)) add('div', `${worn.some(w => w.base === p.name) ? '✓' : '·'} ${p.name}`, worn.some(w => w.base === p.name) ? 'item-panoplie' : 'sub');
+    for (const [n, b] of Object.entries(set.bonus)) add('div', `${n} pièces : ${b.text}`, count >= n ? 'item-panoplie' : 'sub');
+  }
+  for (const d of DUOS) if (character.duos?.includes(d.id) && d.items.includes(item.base)) add('div', `Duo « ${d.name} » avec ${d.items.find(n => n !== item.base)} : ${d.text}`, 'item-essentiel');
 }
 
 const ORDER = ['essentiel', 'unique', 'rare', 'magique', 'normal'];
@@ -822,9 +848,9 @@ function renderInventory() {
 
   describe(add, item, selected.where === 'bag');
   if (selected.where === 'bag') {
-    const both = item.type === 'ring' && character.equipment.ring && character.equipment.ring2;
+    const both = canWear(item) && item.type === 'ring' && character.equipment.ring && character.equipment.ring2;
     if (both) for (const [slot, n] of [['ring', 1], ['ring2', 2]]) add('button', `Remplacer l'anneau ${n}`, 'ui-btn on').onclick = () => equipItem(selected.key, slot);
-    else { const b = add('button', 'Équiper', 'ui-btn on'); b.disabled = !canWear(item); b.onclick = () => equipItem(selected.key); }
+    else { const b = add('button', 'Équiper', 'ui-btn on'); b.disabled = !canWear(item); if (item.need > character.level) b.textContent = `Niveau ${item.need} requis`; b.onclick = () => equipItem(selected.key); }
     add('button', 'Jeter', 'ui-btn').onclick = () => discardItem(selected.key);
   } else add('button', 'Retirer', 'ui-btn').onclick = () => {
     const free = character.inventory.indexOf(null);
@@ -835,7 +861,7 @@ function renderInventory() {
   };
 }
 
-function openInventory() { if (!world) return; selected = null; renderInventory(); $('inventoryOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
+function openInventory() { if (!world) return; checkDuos(); selected = null; renderInventory(); $('inventoryOverlay').classList.remove('hidden'); stopStick(); keys = {}; }
 function closeInventory() { $('inventoryOverlay').classList.add('hidden'); }
 
 /* ---------- Fiche du héros ---------- */
@@ -908,13 +934,32 @@ function equipItem(index, slot = null) {
   if (!item) return;
   const owner = ownerOf(item);
   if (owner && owner !== character.class) { say(`Réservé : ${CLASS_LABELS[owner]}.`); play('sansMana'); return; }
+  if (item.need > character.level) { say(`${item.name} : niveau ${item.need} requis.`); play('sansMana'); return; }
   slot ||= item.type === 'ring' && character.equipment.ring ? 'ring2' : item.type;
   if (!(slot in character.equipment)) return;
   character.inventory[index] = character.equipment[slot];
   character.equipment[slot] = item;
   const d = derive(character); player.hp = Math.min(player.hp, d.maxHp); player.mana = Math.min(player.mana, d.maxMana);
   selected = { where: 'worn', key: slot };
-  play('equiper'); persist(); updateHud(); renderInventory(); say(`${item.name} équipé.`);
+  play('equiper'); persist(); updateHud(); renderInventory(); say(`${item.name} équipé.`); checkDuos();
+}
+
+// Un emplacement libre se remplit tout seul, si le héros peut porter l'objet.
+function wearIfFree(item) {
+  if (!canWear(item)) return false;
+  const slot = item.type === 'ring' ? ['ring', 'ring2'].find(k => !character.equipment[k]) : character.equipment[item.type] ? null : item.type;
+  if (!slot || !(slot in character.equipment)) return false;
+  character.equipment[slot] = item; return true;
+}
+// Note un unique ou une pièce de panoplie. Vrai si c'est une première.
+function noteFound(item) { if (item.quality !== 'unique' || character.found.includes(item.name)) return false; character.found.push(item.name); return true; }
+const setPieces = id => PIECES.filter(p => p.set === id);
+const setProgress = id => `${setPieces(id).filter(p => character.found.includes(p.name)).length} sur ${setPieces(id).length}`;
+const wornNow = () => Object.values(character.equipment).filter(Boolean);
+// Deux objets qui se répondent : la découverte se fait en les portant.
+function checkDuos() {
+  character.duos ||= [];
+  for (const d of duosWorn(wornNow())) if (!character.duos.includes(d.id)) { character.duos.push(d.id); play('unique'); announce(`Duo découvert : ${d.name}`, d.text); persist(); }
 }
 
 function discardItem(index) {
@@ -929,13 +974,14 @@ function pickup(drop) {
   if (drop.kind === 'gold') { character.gold += drop.amount; play('or'); floatText(drop.x, drop.y, `+${drop.amount} or`, '#e6c45f'); }
   else if (drop.kind === 'potion') { character.potions++; play('potionPrise'); say('Potion récupérée.'); }
   else {
-    const index = character.inventory.findIndex(x => !x);
+    const { item } = drop, worn = wearIfFree(item), index = worn ? -1 : character.inventory.findIndex(x => !x);
     // « ignored » évite de répéter l'alerte tant que l'on reste sur l'objet.
-    if (index < 0) { drop.ignored = true; play('sansMana'); say('Sac plein. Jetez un objet pour faire de la place.'); return; }
-    character.inventory[index] = drop.item; play('objet');
-    if (drop.item.quality === 'unique' && !character.found.includes(drop.item.name)) {
-      character.found.push(drop.item.name); say(`${drop.item.name} ! Objet unique ${character.found.length} / ${uniquesFor().length}.`);
-    } else say(`${drop.item.name} ramassé.`);
+    if (!worn && index < 0) { drop.ignored = true; play('sansMana'); say('Sac plein. Jetez un objet pour faire de la place.'); return; }
+    if (!worn) character.inventory[index] = item;
+    play(worn ? 'equiper' : 'objet');
+    const fresh = noteFound(item), wait = item.need > character.level ? ` Niveau ${item.need} requis.` : '';
+    say(fresh && item.set ? `${item.name} ! ${SETS[item.set].name}, pièce ${setProgress(item.set)}.${wait}` : fresh ? `${item.name} ! Objet unique ${uniquesFor().filter(u => character.found.includes(u.name)).length} / ${uniquesFor().length}.${wait}` : worn ? `${item.name} ramassé et équipé.` : `${item.name} ramassé.${wait}`);
+    if (worn) checkDuos();
   }
   drop.taken = true; persist(); updateHud();
 }
@@ -948,7 +994,8 @@ function gainXp(amount) {
     character.skillPoints++; character.attributePoints += POINTS_PER_LEVEL;
     const d = derive(character); player.hp = d.maxHp; player.mana = d.maxMana;
     floatText(player.x, player.y, `Niveau ${character.level}`, '#ffd98a', true);
-    play('niveau'); say(`Niveau ${character.level} atteint. Ouvrez Héros pour progresser.`);
+    play('niveau'); const ready = character.inventory.filter(i => i?.need === character.level && forClass(i));
+    say(ready.length ? `Niveau ${character.level} atteint. Vous pouvez maintenant porter : ${ready.map(i => i.name).join(', ')}.` : `Niveau ${character.level} atteint. Ouvrez Héros pour progresser.`);
   }
 }
 
@@ -962,6 +1009,7 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = f
   if (isTesting() && cheats.strong) amount *= 20;
   const perks = derive(character);
   if (perks.ramBane && enemy.type === 'charognard') amount *= 2;
+  if (perks.powers.includes('undertow') && !raw) { if (enemy.numb > 0) amount = Math.round(amount * 1.2); enemy.numb = 2.5; }
   const trait = TRAITS[enemy.trait], shell = FAMILIES[enemy.type].shell;
   if (enemy.veiled && !raw) { amount = Math.max(1, Math.round(amount * 0.3)); color = '#9fd6cc'; }
   if (shell && !raw && !(enemy.stun > 0)) { amount = Math.max(1, Math.round(amount * shell)); color = '#b8a89a'; }
@@ -980,11 +1028,16 @@ function damageEnemy(enemy, amount, critical = false, color = '#f3ead6', raw = f
   if (target === enemy) target = null;
   if (chosen === enemy) chosen = null;
   sound(DEATH_SOUND[enemy.type], enemy);
-  dropLoot(world, enemy, character.level + (character.hard ? 2 : 0), character.hard ? { ...perks, find: perks.find + HARD.find } : perks, !character.found.includes('Bandeau d’Orvain'));
+  dropLoot(world, enemy, character.level + (character.hard ? 2 : 0), { ...perks, hero: character.level, find: perks.find + (character.hard ? HARD.find : 0) }, !character.found.includes('Bandeau d’Orvain'));
   if (perks.killHeal) player.hp = Math.min(perks.maxHp, player.hp + perks.killHeal);
   if (perks.fireDeath && enemy.burn > 0) {
     world.rings.push({ x: enemy.x, y: enemy.y, radius: 75, age: 0, life: 0.35 }); sound('braise', enemy);
     for (const e of [...world.enemies]) if (e.alive && isVisible(world, e) && Math.hypot(e.x - enemy.x, e.y - enemy.y) < 75 + e.radius) damageEnemy(e, Math.round(perks.damage * perks.fireDeath / 100));
+  }
+  if (perks.powers.includes('vigil') && world.fires.length < 14) world.fires.push({ x: enemy.x, y: enemy.y, left: 6 });
+  if (perks.powers.includes('burst') && (enemy.vitrified > 0 || enemy.glazed)) {
+    world.rings.push({ x: enemy.x, y: enemy.y, radius: 85, age: 0, life: 0.4, cold: true }); sound('eclat', enemy, { rate: 0.8 });
+    for (const e of [...world.enemies]) if (e.alive && isVisible(world, e) && Math.hypot(e.x - enemy.x, e.y - enemy.y) < 85 + e.radius) damageEnemy(e, Math.round(perks.damage * 0.7 * (1 + perks.skill / 100)), false, '#c8f1ff');
   }
   gainXp(enemy.minion ? 6 : enemy.xp);
   if (trait?.blast) hazard(enemy.x, enemy.y, 85, 0.9, enemy.damage * 1.5);
@@ -1166,7 +1219,23 @@ function updateSkills(dt) {
   world.waves = world.waves.filter(w => w.left > 0);
   for (const r of world.rings) r.age += dt;
   world.rings = world.rings.filter(r => r.age < r.life);
+  if (d.powers.length) updateKit(d, dt);
   glass.update(dt); updateGrief(); updateMana(d);
+}
+
+// Pouvoirs de panoplie et de duo qui agissent dans la durée.
+function updateKit(d, dt) {
+  if (d.powers.includes('vigil') && (player.warmth = (player.warmth || 0) - dt) <= 0) {
+    player.warmth = 0.5; const by = o => Math.hypot(o.x - player.x, o.y - player.y) < 80;
+    if (player.hp < d.maxHp && (world.fires.some(by) || world.scenery.some(o => (o.type === 'fire' || o.type === 'brasero') && by(o)))) { player.hp = Math.min(d.maxHp, player.hp + d.maxHp * 0.015); updateHud(); }
+  }
+  if (d.powers.includes('pere') && (player.toll = (player.toll || 0) - dt) <= 0) {
+    const close = world.enemies.filter(e => e.alive && e.awake && isVisible(world, e) && Math.hypot(e.x - player.x, e.y - player.y) < 130 + e.radius);
+    if (close.length) {
+      player.toll = 9; play('cloche', { rate: 0.8 }); world.rings.push({ x: player.x, y: player.y, radius: 140, age: 0, life: 0.6 });
+      for (const e of close) { const l = Math.hypot(e.x - player.x, e.y - player.y) || 1; e.stun = Math.max(e.stun || 0, e.boss ? 0.3 : 1.1); if (!e.boss) moveActor(world, e, (e.x - player.x) / l * 46, (e.y - player.y) / l * 46, e.radius); }
+    }
+  }
 }
 
 function updateDash(dt) {
@@ -1182,11 +1251,12 @@ function updateDash(dt) {
 function hurtPlayer(power, attacker = null) {
   if (travel || player.dying > 0 || (isTesting() && cheats.invincible)) return;
   if (character.easy) power *= EASY_DAMAGE;
-  const { defense, thorns, secondWind } = derive(character);
+  const { defense, thorns: spikes, secondWind, powers } = derive(character), thorns = powers.includes('troupeau') ? spikes * 2 : spikes;
+  if (powers.includes('passage') && Math.random() < 1 / 6) { floatText(player.x, player.y, 'Traversé', '#b9d6e8'); play('elan', { rate: 1.3 }); return; }
   let damage = Math.max(1, Math.round(power * (0.85 + Math.random() * 0.3) * 20 / (20 + defense)));
   if (glass.active()) damage = glass.absorb(damage);
   player.hp -= damage; player.flash = 0.15; play(glass.active() ? player.hp <= 0 ? 'mortIsaure' : 'blesseIsaure' : player.hp <= 0 ? 'mortHeros' : 'blesse', { gap: 160 });
-  if (thorns && attacker) damageEnemy(attacker, thorns, false, '#c9d98a');
+  if (thorns && attacker) { damageEnemy(attacker, thorns, false, '#c9d98a'); if (powers.includes('troupeau')) attacker.stun = Math.max(attacker.stun || 0, attacker.boss ? 0.15 : 0.6); }
   floatText(player.x, player.y, `-${damage}`, '#ff7a66');
   if (player.hp <= 0 && secondWind && !(player.wind > 0)) {
     player.hp = derive(character).maxHp * secondWind / 100; player.wind = 60; play('cercle'); say('La Peau du Dernier Feu vous retient.');
@@ -1260,7 +1330,7 @@ function updatePlayer(dt) {
   else if (reach() > REACH && focus?.awake && !lootTarget && !placeTarget && isVisible(world, focus) && Math.hypot(focus.x - player.x, focus.y - player.y) < strikeRange(focus)) attack(focus); // immobile, elle souffle sur l'ennemi désigné
   else if (lootTarget) {
     if (lootTarget.taken) lootTarget = null;
-    else if (walkTo(lootTarget, 20, dt)) { lootTarget.ignored = false; pickup(lootTarget); lootTarget = null; }
+    else if (walkTo(lootTarget, 34, dt)) { lootTarget.ignored = false; pickup(lootTarget); lootTarget = null; }
   }
   else if (placeTarget) {
     const place = placeTarget;
@@ -1288,7 +1358,7 @@ function updateEnemies(dt) {
     } else if (!world.grid && d > 480 && !e.called) { e.awake = false; continue; }
     if ((e.voice -= dt) <= 0) { e.voice = 4 + Math.random() * 6; if (IDLE_SOUND[e.type]) sound(IDLE_SOUND[e.type], e, { rate: e.legend ? 0.62 : e.champion ? 0.8 : 1, gap: 400 }); }
     e.veiled = e.ai !== 'support' && alive.some(o => o.ai === 'support' && o.alive && o.awake && !(o.stun > 0) && Math.hypot(o.x - e.x, o.y - e.y) < FAMILIES.pleureuse.veil);
-    e.animTime = Math.max(0, e.animTime - dt); e.open = Math.max(0, e.open - dt);
+    e.numb = Math.max(0, (e.numb || 0) - dt); e.animTime = Math.max(0, e.animTime - dt); e.open = Math.max(0, e.open - dt);
     if (e.strike > 0) { // coup de mêlée en cours : on peut encore l'esquiver
       if ((e.strike -= dt) <= 0 && d < 30 + e.radius + (prey.still ? prey.radius : 0)) { if (prey !== player) { prey.hp -= e.damage * (prey.still ? 0.6 : 1); prey.flash = 0.15; if (prey.kind) sound(prey.still ? 'impactFonte' : 'impactLaine', e, { gap: 300 }); continue; } hurtPlayer(e.damage, e); if (FAMILIES[e.type].slow) player.slow = FAMILIES[e.type].slow; if (TRAITS[e.trait]?.drain) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * TRAITS[e.trait].drain); }
       continue;
@@ -1308,7 +1378,7 @@ function updateEnemies(dt) {
 
 /* ---------- Comportements des monstres ---------- */
 function stepEnemy(e, dt, away = false) {
-  const pace = e.speed * glass.pace(e);
+  const pace = e.speed * glass.pace(e) * (e.numb > 0 ? e.boss ? 0.8 : 0.6 : 1);
   let dir = prey && prey !== player ? pathDirection({}, e, prey) : pathDirection(world, e, player);
   e.dir = dir;
   if (away) { const d = Math.hypot(e.x - prey.x, e.y - prey.y) || 1; dir = { x: (e.x - prey.x) / d, y: (e.y - prey.y) / d }; }
@@ -1541,8 +1611,8 @@ function update(dt) {
       if (q) sound(q === 'unique' ? 'unique' : q === 'rare' ? 'rare' : 'chuteObjet', q === 'unique' ? null : drop, { gap: 90 });
     }
     const d = Math.hypot(drop.x - player.x, drop.y - player.y);
-    if (drop.ignored) { if (d > 45) drop.ignored = false; }
-    else if (d < 22) pickup(drop);
+    if (drop.ignored) { if (d > 70) drop.ignored = false; }
+    else if (d < (drop.kind === 'item' ? 48 : 40)) pickup(drop); // sans avoir à marcher pile dessus
   }
   world.loot = world.loot.filter(l => !l.taken);
   for (const e of world.effects) e.age += dt;
@@ -1598,7 +1668,7 @@ canvas.addEventListener('pointerdown', e => {
   const place = near(world.places.filter(o => !o.opened && isSeen(world, o)), 12, 46, o => o.tall || (o.art ? 84 : TALL[o.kind] || 20)), placeGap = place ? span : Infinity;
   const enemy = near(world.enemies.filter(o => o.alive && isVisible(world, o)), 18, 38);
   if (enemy && !(PASSAGES.has(place?.kind) && placeGap < span)) { placeTarget = null; target = chosen = enemy; lootTarget = null; return; }
-  const drop = !(PASSAGES.has(place?.kind) && placeGap < 14) && near(world.loot.filter(o => isSeen(world, o)), 6, 32);
+  const drop = !(PASSAGES.has(place?.kind) && placeGap < 14) && near(world.loot.filter(o => isSeen(world, o)), 6, 44, o => o.kind === 'item' ? 38 + (o.stack || 0) * 18 : 16); // l'étiquette se touche aussi
   if (drop) { lootTarget = drop; target = placeTarget = queued = null; return; }
   if (place) { placeTarget = place; target = lootTarget = queued = null; }
 });
@@ -1626,6 +1696,7 @@ $('potion').addEventListener('pointerdown', () => {
   if (player.hp >= max) return say('Votre santé est au maximum.');
   const gain = Math.round(45 * (1 + derive(character).potion / 100));
   character.potions--; potionWait = POTION_DELAY; player.hp = Math.min(max, player.hp + gain); play('boire');
+  if (derive(character).powers.includes('service')) { world.rings.push({ x: player.x, y: player.y, radius: 130, age: 0, life: 0.5 }); play('cercle', { gain: 0.7 }); for (const e of [...world.enemies]) if (e.alive && isVisible(world, e) && Math.hypot(e.x - player.x, e.y - player.y) < 130 + e.radius) ignite(e, 0.6); }
   floatText(player.x, player.y, `+${gain}`, '#8fd07a'); persist(); updateHud();
 });
 $('sortBag').onclick = sortBag;

@@ -1,4 +1,4 @@
-# Les Cendres — Version 2.2
+# Les Cendres — Version 2.3
 
 Prototype indépendant d'action-RPG isométrique, testable dans Safari iOS et les navigateurs modernes.
 
@@ -45,6 +45,16 @@ La version 0.2 migre automatiquement les données simples de la sauvegarde 0.1 v
 - `world.js` : création du monde, ennemis et butin.
 - `renderer.js` : rendu isométrique.
 - `persistence.js` : chargement, migration et sauvegarde locale.
+
+## Nouveautés 2.3
+- **Niveau requis** sur les objets trouvés à partir de maintenant. Un objet sur dix environ a 2 à 4 niveaux d'avance. Boutique, forge et récompenses se portent tout de suite ; les anciens objets n'ont pas de limite.
+- **Trois panoplies** de quatre pièces (en vert), bonus à 2, 3 et 4 pièces : La dernière veillée (commune), Les restes du Grand Retour (Barbare), L'atelier d'Aube (Souffleuse). Une panoplie commencée revient plus souvent.
+- **Quatre duos cachés** entre objets uniques, notés dans le journal une fois découverts.
+- Un objet ramassé s'équipe seul si l'emplacement est libre et si le héros peut le porter.
+- Ramassage plus large, étiquettes empilées et touchables.
+- Chez Odrane, l'objet suivant du sac se sélectionne après une vente ; uniques et Essentiels demandent une confirmation.
+
+Fichier : `panoplies.js` (bonus et duos) ; les pièces sont dans `items.js` (`PIECES`).
 
 ## Nouveautés 2.2
 - La tournée de Corvin : deux carnets, dans les étages du phare, disent dans quel ordre il éteignait les feux. Les visiter à l'envers le met à genoux dix secondes, sans qu'il puisse rien éteindre. L'ordre est propre à chaque héros et change après chaque victoire. Sans l'ordre, le combat reste gagnable.
